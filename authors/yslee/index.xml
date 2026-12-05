@@ -1,4 +1,5 @@
-<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0"><channel><title>YSLee - Author - All about IoT</title><link>https://blog.humminglab.io/authors/yslee/</link><description>YSLee - Author - All about IoT</description><generator>Hugo -- gohugo.io</generator><language>en</language><managingEditor>info@humminglab.io (HummingLab)</managingEditor><webMaster>info@humminglab.io (HummingLab)</webMaster><lastBuildDate>Mon, 21 Aug 2023 16:00:00 +0900</lastBuildDate><atom:link href="https://blog.humminglab.io/authors/yslee/" rel="self" type="application/rss+xml"/><item><title>Yocto 에서 NPM 기반의 Javascript 패키지 관리</title><link>https://blog.humminglab.io/posts/yocto-npm-js-recipe/</link><pubDate>Mon, 21 Aug 2023 16:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/yocto-npm-js-recipe/</guid><description><![CDATA[<p><a href="https://blog.humminglab.io/posts/yocto-golang-recipe/" rel="">Yocto에서 Go 프로젝트 관리</a>에 추가하여 JavaScript 기반의 프로그램을 Yocto의 패키지로 관리하는 방법을 정리해 본다.</p>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0"><channel><title>YSLee - Author - All about IoT</title><link>https://blog.humminglab.io/authors/yslee/</link><description>YSLee - Author - All about IoT</description><generator>Hugo -- gohugo.io</generator><language>en</language><managingEditor>info@humminglab.io (HummingLab)</managingEditor><webMaster>info@humminglab.io (HummingLab)</webMaster><lastBuildDate>Fri, 04 Dec 2026 08:00:00 +0900</lastBuildDate><atom:link href="https://blog.humminglab.io/authors/yslee/" rel="self" type="application/rss+xml"/><item><title>TLS/암호 알고리즘 쉽게 이해하기(15) - RSA와 ECC 다음은? 양자내성암호</title><link>https://blog.humminglab.io/posts/tls-cryptography-15-pqc/</link><pubDate>Fri, 04 Dec 2026 08:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/tls-cryptography-15-pqc/</guid><description><![CDATA[<p>이 시리즈의 이전 글을 쓰던 2023년만 하더라도 RSA 2048bits, ECC 256bits 이상을 사용하도록 권고하였으나, 3년이 지난 2026년 말에는 양자컴퓨팅에 더해 AI를 이용한 암호 분석 기술도 빠르게 발전하면서, 기존 암호 알고리즘을 언제까지 안전하게 사용할 수 있을지 다시 검토해야 할 시점에 이르렀다.</p>
+<p>NIST는 2026년 12월 3일 발표에서 보안 위험이 큰 시스템을 우선으로 양자내성암호로의 전환을 기존 계획보다 적극적으로 앞당길 것을 권고하고, 양자컴퓨터에 취약한 기존 알고리즘의 사용 중단 일정을 앞당긴 개정안도 곧 발표할 예정이라고 밝혔다. (<a href="https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security" target="_blank" rel="noopener noreferrer">NIST 발표 (2026-12-03)</a>)</p>]]></description></item><item><title>Yocto 에서 NPM 기반의 Javascript 패키지 관리</title><link>https://blog.humminglab.io/posts/yocto-npm-js-recipe/</link><pubDate>Mon, 21 Aug 2023 16:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/yocto-npm-js-recipe/</guid><description><![CDATA[<p><a href="https://blog.humminglab.io/posts/yocto-golang-recipe/" rel="">Yocto에서 Go 프로젝트 관리</a>에 추가하여 JavaScript 기반의 프로그램을 Yocto의 패키지로 관리하는 방법을 정리해 본다.</p>
 <p>관련 사항은 Yocto Wiki 의 NPM 기반 패키지 관리 방법에 간략하게 설명되어 있다.</p>
 <ul>
 <li><a href="https://wiki.yoctoproject.org/wiki/TipsAndTricks/NPM" target="_blank" rel="noopener noreferrer">TipsAndTricks/NPM - Yocto Project</a></li>
@@ -67,7 +68,7 @@ CCTV 표준인 <a href="https://www.onvif.org" target="_blank" rel="noopener nor
 </ul>
 <h2 id="platformio로-stm32-platform-설치하기" class="headerLink">
     <a href="#platformio%eb%a1%9c-stm32-platform-%ec%84%a4%ec%b9%98%ed%95%98%ea%b8%b0" class="header-mark"></a>PlatformIO로 STM32 platform 설치하기</h2><p>VSCode에서 아래와 같이 PlatformIO Home을 연다.</p>
-<a class="lightgallery" href="/posts/platformio-2-stm32-cube/pio-01.png" title="" data-thumbnail="/posts/platformio-2-stm32-cube/pio-01.png"><img  loading="lazy" src=https://blog.humminglab.io/posts/platformio-2-stm32-cube/pio-01.png    height="auto" width="600px"></a>
+<a class="lightgallery" href="/posts/platformio-2-stm32-cube/pio-01.png" title="" data-thumbnail="/posts/platformio-2-stm32-cube/pio-01.png"><img  loading="lazy" src='/posts/platformio-2-stm32-cube/pio-01.png'    height="auto" width="600px"></a>
 <p>New Project 선택하여 다음과 같이 설정</p>
 <ul>
 <li>Name은 stm32test 와 같이 적절히 설정</li>
@@ -75,7 +76,7 @@ CCTV 표준인 <a href="https://www.onvif.org" target="_blank" rel="noopener nor
 <li>Framework는 &ldquo;STM32Cube&rdquo; 선택</li>
 <li>Finish 로 생성</li>
 </ul>
-<a class="lightgallery" href="/posts/platformio-2-stm32-cube/pio-02.png" title="" data-thumbnail="/posts/platformio-2-stm32-cube/pio-02.png"><img  loading="lazy" src=https://blog.humminglab.io/posts/platformio-2-stm32-cube/pio-02.png    height="auto" width="400px"></a>
+<a class="lightgallery" href="/posts/platformio-2-stm32-cube/pio-02.png" title="" data-thumbnail="/posts/platformio-2-stm32-cube/pio-02.png"><img  loading="lazy" src='/posts/platformio-2-stm32-cube/pio-02.png'    height="auto" width="400px"></a>
 <p>우선 동작이 되는지만 확인키 위하여 다음과 같이 src/main.c 로 main() 함수를 만든다.</p>]]></description></item><item><title>PlatformIO (1) - 개요 및 특징</title><link>https://blog.humminglab.io/posts/platformio-1/</link><pubDate>Fri, 24 Jun 2022 09:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/platformio-1/</guid><description>&lt;p>Cortex-M series 급을 이용한 임베디드 시스템 개발을 하다 보면, 지속적으로 사용할 수 있는 통합 개발 환경이 마땅치 않다는 문제가 있다.
 Windows 나 Linux 라면 한번 익혀 두면 수년은 두고 두고 쓸수 있는 개발 환경들이 있지만 임베디드 개발 환경의 경우 MCU 가 바뀔 때마다 개발환경을 바꾸어야만 하는 경우가 생긴다.
 개발 환경의 범위를 최소 셋인 컴파일, 다운로드 만이 아닌 디버깅, unit test 까지로 고려한다면 범위가 더 좁아 질 수 밖에 없다.&lt;/p>
@@ -106,13 +107,4 @@ Flash memory를 저장장치로 사용하는 경우에는 제품 수명 보다 �
 <h2 id="mac-message-authentication-code" class="headerLink">
     <a href="#mac-message-authentication-code" class="header-mark"></a>MAC (Message Authentication Code)</h2><p>MAC은 한마디로 정리하면 <a href="https://blog.humminglab.io/posts/tls-cryptography-10-hash/" rel="">Hash</a>에 비밀키를 추가한 버전이라고 볼 수 있다.</p>
 <p>키를 사용한다는 것으로 보면 <a href="https://blog.humminglab.io/posts/tls-cryptography-9-dsa/" rel="">DSA</a> 디지털 서명과 비슷한 기능을 수행하지만, 공유키를 사용한다는 것이 다르다.</p>
-<p>DSA는 Alice의 공개키를 가진 다수의 사람이 검증을 위한 용도이고, MAC은 키를 공유한 사람 간에 검증을 하기 위한 용도이다. 물론 연산량도 DSA와 비교하여 더 적고 빠르다.</p>]]></description></item><item><title>TLS/암호 알고리즘 쉽게 이해하기(12) - ECDH, ECDSA</title><link>https://blog.humminglab.io/posts/tls-cryptography-12-ecc2/</link><pubDate>Tue, 19 Apr 2022 13:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/tls-cryptography-12-ecc2/</guid><description><![CDATA[<p>이전 글 <a href="https://blog.humminglab.io/posts/tls-cryptography-11-ecc/" rel="">Elliptic Curve Cryptography(ECC)</a>에서는 타원곡선 암호의 특징 및 알고리즘을 알아보았다.</p>
-<p>이번에는 이를 활용한 암호화 응용과 실제 사용 예를 살펴보기로 한다.</p>
-<h2 id="ecc-vs-rsa" class="headerLink">
-    <a href="#ecc-vs-rsa" class="header-mark"></a>ECC vs. RSA</h2><p>공개키 암호화 방법으로 <a href="https://blog.humminglab.io/posts/tls-cryptography-8-rsa/" rel="">RSA</a>와 비교하여 이야기 되나, 실제적으로 ECC는 RSA와 동일한 기능으로 사용하지는 않는다.</p>
-<p>정확히는 RSA가 아니라 이산대수 문제를 이용한 <a href="https://blog.humminglab.io/posts/tls-cryptography-7-diffie-hellman/" rel="">DH</a> 나
-<a href="https://blog.humminglab.io/posts/tls-cryptography-9-dsa/" rel="">DSA</a> 용도로 사용한다고 말할 수 있다.</p>
-<p>RSA의 경우 아래와 같이 평문 $k$ 를 공개키 $e$로 모듈러 지수 연산을 하는 형식이다.</p>
-<p>$$ E = k^e \pmod{n} $$</p>
-<p>ECC의 경우 평문이 아닌 순환되는 subgroup 이 좋은 generator $G$를 선정하여 이를 키 $e$ 로 곱하는 것이다.
-$$ E = eG \pmod{p} $$</p>]]></description></item></channel></rss>
+<p>DSA는 Alice의 공개키를 가진 다수의 사람이 검증을 위한 용도이고, MAC은 키를 공유한 사람 간에 검증을 하기 위한 용도이다. 물론 연산량도 DSA와 비교하여 더 적고 빠르다.</p>]]></description></item></channel></rss>

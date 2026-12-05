@@ -1,8 +1,11 @@
-<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0"><channel><title>All about IoT</title><link>https://blog.humminglab.io/</link><description>All about IoT</description><generator>Hugo -- gohugo.io</generator><language>en</language><managingEditor>info@humminglab.io (HummingLab)</managingEditor><webMaster>info@humminglab.io (HummingLab)</webMaster><lastBuildDate>Wed, 08 May 2024 09:00:00 +0900</lastBuildDate><atom:link href="https://blog.humminglab.io/index.xml" rel="self" type="application/rss+xml"/><item><title>gitlab-runner 셀프호스팅으로 SaaS 비용 아끼기</title><link>https://blog.humminglab.io/posts/how-to-setup-gitlab-runner/</link><pubDate>Wed, 08 May 2024 09:00:00 +0900</pubDate><author><name>sungyong</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/how-to-setup-gitlab-runner/</guid><description><![CDATA[<h1 id="gitlab-runner-셀프호스팅으로-saas-비용-아끼기" class="headerLink">
+<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0"><channel><title>All about IoT</title><link>https://blog.humminglab.io/</link><description>All about IoT</description><generator>Hugo -- gohugo.io</generator><language>en</language><managingEditor>info@humminglab.io (HummingLab)</managingEditor><webMaster>info@humminglab.io (HummingLab)</webMaster><lastBuildDate>Fri, 04 Dec 2026 08:00:00 +0900</lastBuildDate><atom:link href="https://blog.humminglab.io/index.xml" rel="self" type="application/rss+xml"/><item><title>TLS/암호 알고리즘 쉽게 이해하기(15) - RSA와 ECC 다음은? 양자내성암호</title><link>https://blog.humminglab.io/posts/tls-cryptography-15-pqc/</link><pubDate>Fri, 04 Dec 2026 08:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/tls-cryptography-15-pqc/</guid><description><![CDATA[<p>이 시리즈의 이전 글을 쓰던 2023년만 하더라도 RSA 2048bits, ECC 256bits 이상을 사용하도록 권고하였으나, 3년이 지난 2026년 말에는 양자컴퓨팅에 더해 AI를 이용한 암호 분석 기술도 빠르게 발전하면서, 기존 암호 알고리즘을 언제까지 안전하게 사용할 수 있을지 다시 검토해야 할 시점에 이르렀다.</p>
+<p>NIST는 2026년 12월 3일 발표에서 보안 위험이 큰 시스템을 우선으로 양자내성암호로의 전환을 기존 계획보다 적극적으로 앞당길 것을 권고하고, 양자컴퓨터에 취약한 기존 알고리즘의 사용 중단 일정을 앞당긴 개정안도 곧 발표할 예정이라고 밝혔다. (<a href="https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security" target="_blank" rel="noopener noreferrer">NIST 발표 (2026-12-03)</a>)</p>]]></description></item><item><title>gitlab-runner 셀프호스팅으로 SaaS 비용 아끼기</title><link>https://blog.humminglab.io/posts/how-to-setup-gitlab-runner/</link><pubDate>Wed, 08 May 2024 09:00:00 +0900</pubDate><author><name>sungyong</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/how-to-setup-gitlab-runner/</guid><description><![CDATA[<h1 id="gitlab-runner-셀프호스팅으로-saas-비용-아끼기" class="headerLink">
     <a href="#gitlab-runner-%ec%85%80%ed%94%84%ed%98%b8%ec%8a%a4%ed%8c%85%ec%9c%bc%eb%a1%9c-saas-%eb%b9%84%ec%9a%a9-%ec%95%84%eb%81%bc%ea%b8%b0" class="header-mark"></a>gitlab-runner 셀프호스팅으로 SaaS 비용 아끼기</h1><p>공개 프로젝트는 GitHub를 사내 비공개 프로젝트는 GitLab를 사용중이다. GitHub의 CI/CD는 github action, GitLab은 gitlab-runner 이다.  SaaS이다 보니 사용 시간에 따라 과금이 되는데, CI/CD같이 시간 많이 소요되는 작업은 클라우드가 불리하다.  사무실내에 놀고 있는 서버를 gitlab-runner 로 돌리는 것이 경제적이기에 셀프호스팅으로 정했다.</p>
 <p>예전에 설정해서 썼었기에 그 기억대로 Runner 를 생성하고 확장 메뉴 버튼을 누르면 되겠거니 했는데, 이 방식은 더 이상 지원하지 않는다고 뜬다.</p>
-<p><img class="tw-inline" loading="lazy" src=https://blog.humminglab.io/posts/how-to-setup-gitlab-runner/bc972e05989fb910bfb6bc240f52b3c4f5d123f0.png   alt="Group-&gt;Runners-&gt;Setting button" height="245" width="700">
-<code>Group-&gt;Runners-&gt;Setting button</code></p>]]></description></item><item><title>Yocto 에서 NPM 기반의 Javascript 패키지 관리</title><link>https://blog.humminglab.io/posts/yocto-npm-js-recipe/</link><pubDate>Mon, 21 Aug 2023 16:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/yocto-npm-js-recipe/</guid><description><![CDATA[<p><a href="https://blog.humminglab.io/posts/yocto-golang-recipe/" rel="">Yocto에서 Go 프로젝트 관리</a>에 추가하여 JavaScript 기반의 프로그램을 Yocto의 패키지로 관리하는 방법을 정리해 본다.</p>
+<p><img class="tw:inline" loading="lazy" src='/posts/how-to-setup-gitlab-runner/bc972e05989fb910bfb6bc240f52b3c4f5d123f0.png'   alt="Group-&gt;Runners-&gt;Setting button" height="245" width="700">
+<code>Group-&gt;Runners-&gt;Setting button</code></p>
+<hr>
+<p>모든 시작은 공식 문서로부터 해야 하는 법. <a href="https://docs.gitlab.com/runner/install/" target="_blank" rel="noopener noreferrer">https://docs.gitlab.com/runner/install/</a> 을 정독한다.</p>]]></description></item><item><title>Yocto 에서 NPM 기반의 Javascript 패키지 관리</title><link>https://blog.humminglab.io/posts/yocto-npm-js-recipe/</link><pubDate>Mon, 21 Aug 2023 16:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/yocto-npm-js-recipe/</guid><description><![CDATA[<p><a href="https://blog.humminglab.io/posts/yocto-golang-recipe/" rel="">Yocto에서 Go 프로젝트 관리</a>에 추가하여 JavaScript 기반의 프로그램을 Yocto의 패키지로 관리하는 방법을 정리해 본다.</p>
 <p>관련 사항은 Yocto Wiki 의 NPM 기반 패키지 관리 방법에 간략하게 설명되어 있다.</p>
 <ul>
 <li><a href="https://wiki.yoctoproject.org/wiki/TipsAndTricks/NPM" target="_blank" rel="noopener noreferrer">TipsAndTricks/NPM - Yocto Project</a></li>
@@ -71,7 +74,7 @@ CCTV 표준인 <a href="https://www.onvif.org" target="_blank" rel="noopener nor
 </ul>
 <h2 id="platformio로-stm32-platform-설치하기" class="headerLink">
     <a href="#platformio%eb%a1%9c-stm32-platform-%ec%84%a4%ec%b9%98%ed%95%98%ea%b8%b0" class="header-mark"></a>PlatformIO로 STM32 platform 설치하기</h2><p>VSCode에서 아래와 같이 PlatformIO Home을 연다.</p>
-<a class="lightgallery" href="/posts/platformio-2-stm32-cube/pio-01.png" title="" data-thumbnail="/posts/platformio-2-stm32-cube/pio-01.png"><img  loading="lazy" src=https://blog.humminglab.io/posts/platformio-2-stm32-cube/pio-01.png    height="auto" width="600px"></a>
+<a class="lightgallery" href="/posts/platformio-2-stm32-cube/pio-01.png" title="" data-thumbnail="/posts/platformio-2-stm32-cube/pio-01.png"><img  loading="lazy" src='/posts/platformio-2-stm32-cube/pio-01.png'    height="auto" width="600px"></a>
 <p>New Project 선택하여 다음과 같이 설정</p>
 <ul>
 <li>Name은 stm32test 와 같이 적절히 설정</li>
@@ -79,7 +82,7 @@ CCTV 표준인 <a href="https://www.onvif.org" target="_blank" rel="noopener nor
 <li>Framework는 &ldquo;STM32Cube&rdquo; 선택</li>
 <li>Finish 로 생성</li>
 </ul>
-<a class="lightgallery" href="/posts/platformio-2-stm32-cube/pio-02.png" title="" data-thumbnail="/posts/platformio-2-stm32-cube/pio-02.png"><img  loading="lazy" src=https://blog.humminglab.io/posts/platformio-2-stm32-cube/pio-02.png    height="auto" width="400px"></a>
+<a class="lightgallery" href="/posts/platformio-2-stm32-cube/pio-02.png" title="" data-thumbnail="/posts/platformio-2-stm32-cube/pio-02.png"><img  loading="lazy" src='/posts/platformio-2-stm32-cube/pio-02.png'    height="auto" width="400px"></a>
 <p>우선 동작이 되는지만 확인키 위하여 다음과 같이 src/main.c 로 main() 함수를 만든다.</p>]]></description></item><item><title>PlatformIO (1) - 개요 및 특징</title><link>https://blog.humminglab.io/posts/platformio-1/</link><pubDate>Fri, 24 Jun 2022 09:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/platformio-1/</guid><description>&lt;p>Cortex-M series 급을 이용한 임베디드 시스템 개발을 하다 보면, 지속적으로 사용할 수 있는 통합 개발 환경이 마땅치 않다는 문제가 있다.
 Windows 나 Linux 라면 한번 익혀 두면 수년은 두고 두고 쓸수 있는 개발 환경들이 있지만 임베디드 개발 환경의 경우 MCU 가 바뀔 때마다 개발환경을 바꾸어야만 하는 경우가 생긴다.
 개발 환경의 범위를 최소 셋인 컴파일, 다운로드 만이 아닌 디버깅, unit test 까지로 고려한다면 범위가 더 좁아 질 수 밖에 없다.&lt;/p>
@@ -100,14 +103,4 @@ Windows 나 Linux 라면 한번 익혀 두면 수년은 두고 두고 쓸수 있
 사용자가 설치 후 로그에 대해서는 신경을 쓸 필요가 거의 없다.</p>
 <p>하지만 용량이 작은 저장장치와 메모리를 가진 embedded linux 제품을 개발하는 경우에는 시스템 로그를 어떤 식으로 관리 할지 충분히 고민하고 설정하여야 한다.
 그렇지 않다면 저장장치나 메모리가 로그로 가득차 버려서 더이상 동작을 하지 못하는 문제가 발생할 수 있다.
-Flash memory를 저장장치로 사용하는 경우에는 제품 수명 보다 저장장치의 수명이 길 수 있도록 erase 횟수도 감안하여 고려하여야 한다.</p>]]></description></item><item><title>TLS/암호 알고리즘 쉽게 이해하기(13) - MAC, AE, AEAD</title><link>https://blog.humminglab.io/posts/tls-cryptography-13-mac-aead/</link><pubDate>Sat, 30 Apr 2022 09:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/tls-cryptography-13-mac-aead/</guid><description><![CDATA[<p>지금까지 설명한 암호화 알고리즘을 조합하여 확장을 해보기로 한다.</p>
-<p>이 글에서 설명할 내용은 다음과 같다.</p>
-<ul>
-<li>MAC(Message Authentication Code)</li>
-<li>AE(Authenticated Encryption)</li>
-<li>AEAD(Authenticated Encryption with Associated Data)</li>
-</ul>
-<h2 id="mac-message-authentication-code" class="headerLink">
-    <a href="#mac-message-authentication-code" class="header-mark"></a>MAC (Message Authentication Code)</h2><p>MAC은 한마디로 정리하면 <a href="https://blog.humminglab.io/posts/tls-cryptography-10-hash/" rel="">Hash</a>에 비밀키를 추가한 버전이라고 볼 수 있다.</p>
-<p>키를 사용한다는 것으로 보면 <a href="https://blog.humminglab.io/posts/tls-cryptography-9-dsa/" rel="">DSA</a> 디지털 서명과 비슷한 기능을 수행하지만, 공유키를 사용한다는 것이 다르다.</p>
-<p>DSA는 Alice의 공개키를 가진 다수의 사람이 검증을 위한 용도이고, MAC은 키를 공유한 사람 간에 검증을 하기 위한 용도이다. 물론 연산량도 DSA와 비교하여 더 적고 빠르다.</p>]]></description></item></channel></rss>
+Flash memory를 저장장치로 사용하는 경우에는 제품 수명 보다 저장장치의 수명이 길 수 있도록 erase 횟수도 감안하여 고려하여야 한다.</p>]]></description></item></channel></rss>
