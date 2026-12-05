@@ -16,11 +16,10 @@ jobs:
           fetch-depth: 0    # Fetch all history for .GitInfo and .Lastmod
 
       - name: Setup Hugo
-        uses: peaceiris/actions-hugo@v2
+        uses: peaceiris/actions-hugo@v3
         with:
-          # DoIt at the pinned submodule revision uses Hugo's pre-0.146
-          # template system.
-          hugo-version: '0.145.0'
+          # Match the verified Hugo version for DoIt v1.0.2.
+          hugo-version: '0.168.0'
           extended: true
 
       - name: Build

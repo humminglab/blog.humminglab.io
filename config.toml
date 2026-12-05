@@ -2,7 +2,7 @@ baseURL = "https://blog.humminglab.io/"
 # [en, zh-cn, fr, ...] determines default content language
 defaultContentLanguage = "en"
 # language code
-languageCode = "en"
+locale = "en"
 title = "All about IoT"
 enableRobotsTXT = true
 
@@ -15,7 +15,7 @@ theme = "DoIt"
 
 [params]
   # DoIt theme version
-  version = "0.3.X"
+  version = "1.0.X"
 
   [params.author]
     name = "HummingLab"
@@ -189,3 +189,7 @@ author = "authors"
 category = "categories"
 tag = "tags"
 series = "series"
+
+# Allow Markdown articles and the existing, repository-authored HTML diagram.
+[security]
+  allowContent = ["^text/(markdown|html)$"]
