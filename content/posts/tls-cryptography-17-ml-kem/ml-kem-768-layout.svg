@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+<title id="title">ML-KEM-768: nine polynomial blocks, 768 coefficients in each vector</title><desc id="desc">A 768 by 768 structured matrix is arranged as nine 256 by 256 blocks, each determined by one polynomial with 256 coefficients. Three such coefficient arrays represent the secret, error and output vectors. The right side is the module representation of the same calculation.</desc>
+<rect width="900" height="500" fill="white"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#192c40">
+<text x="450" y="33" font-size="24" font-weight="bold" text-anchor="middle">ML-KEM-768: same coefficient counts, structured blocks</text>
+<text x="220" y="74" font-size="21" font-weight="bold" text-anchor="middle">Expanded integer view</text>
+<text x="220" y="99" font-size="18" text-anchor="middle" fill="#53697c">768 × 768 matrix</text>
+<rect x="38" y="135" width="76" height="60" rx="3" fill="#dcebf9" stroke="#155b91" stroke-width="1.2"/>
+<text x="76" y="159" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="76" y="178" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<rect x="120" y="135" width="76" height="60" rx="3" fill="#e3f4e9" stroke="#307753" stroke-width="1.2"/>
+<text x="158" y="159" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="158" y="178" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<rect x="202" y="135" width="76" height="60" rx="3" fill="#f8ecd7" stroke="#a54c0b" stroke-width="1.2"/>
+<text x="240" y="159" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="240" y="178" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<rect x="38" y="201" width="76" height="60" rx="3" fill="#dcebf9" stroke="#155b91" stroke-width="1.2"/>
+<text x="76" y="225" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="76" y="244" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<rect x="120" y="201" width="76" height="60" rx="3" fill="#e3f4e9" stroke="#307753" stroke-width="1.2"/>
+<text x="158" y="225" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="158" y="244" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<rect x="202" y="201" width="76" height="60" rx="3" fill="#f8ecd7" stroke="#a54c0b" stroke-width="1.2"/>
+<text x="240" y="225" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="240" y="244" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<rect x="38" y="267" width="76" height="60" rx="3" fill="#dcebf9" stroke="#155b91" stroke-width="1.2"/>
+<text x="76" y="291" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="76" y="310" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<rect x="120" y="267" width="76" height="60" rx="3" fill="#e3f4e9" stroke="#307753" stroke-width="1.2"/>
+<text x="158" y="291" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="158" y="310" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<rect x="202" y="267" width="76" height="60" rx="3" fill="#f8ecd7" stroke="#a54c0b" stroke-width="1.2"/>
+<text x="240" y="291" font-size="15" font-weight="bold" text-anchor="middle">256 ×</text>
+<text x="240" y="310" font-size="15" font-weight="bold" text-anchor="middle">256</text>
+<text x="157" y="124" font-size="19" font-weight="bold" text-anchor="middle">A</text>
+<text x="296" y="231" font-size="23" font-weight="bold" text-anchor="middle">×</text>
+<text x="355" y="124" font-size="19" font-weight="bold" text-anchor="middle">s</text>
+<rect x="314" y="135" width="82" height="60" rx="3" fill="#dcebf9" stroke="#155b91" stroke-width="1.2"/>
+<text x="355" y="159" font-size="17" font-weight="bold" text-anchor="middle">256</text>
+<text x="355" y="178" font-size="14" text-anchor="middle">coeffs</text>
+<rect x="314" y="201" width="82" height="60" rx="3" fill="#e3f4e9" stroke="#307753" stroke-width="1.2"/>
+<text x="355" y="225" font-size="17" font-weight="bold" text-anchor="middle">256</text>
+<text x="355" y="244" font-size="14" text-anchor="middle">coeffs</text>
+<rect x="314" y="267" width="82" height="60" rx="3" fill="#f8ecd7" stroke="#a54c0b" stroke-width="1.2"/>
+<text x="355" y="291" font-size="17" font-weight="bold" text-anchor="middle">256</text>
+<text x="355" y="310" font-size="14" text-anchor="middle">coeffs</text>
+<text x="157" y="351" font-size="18" font-weight="bold" text-anchor="middle">9 structured blocks</text>
+<text x="355" y="351" font-size="18" font-weight="bold" text-anchor="middle">768</text>
+<text x="220" y="382" font-size="16" text-anchor="middle" fill="#53697c">589,824 matrix positions</text>
+<text x="678" y="74" font-size="21" font-weight="bold" text-anchor="middle">Polynomial module view</text>
+<text x="678" y="99" font-size="18" text-anchor="middle" fill="#53697c">3 × 3 polynomial matrix</text>
+<rect x="496" y="135" width="76" height="60" rx="3" fill="#dcebf9" stroke="#155b91" stroke-width="1.2"/>
+<text x="534" y="158" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="534" y="178" font-size="12" text-anchor="middle">256 coeffs</text>
+<rect x="578" y="135" width="76" height="60" rx="3" fill="#e3f4e9" stroke="#307753" stroke-width="1.2"/>
+<text x="616" y="158" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="616" y="178" font-size="12" text-anchor="middle">256 coeffs</text>
+<rect x="660" y="135" width="76" height="60" rx="3" fill="#f8ecd7" stroke="#a54c0b" stroke-width="1.2"/>
+<text x="698" y="158" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="698" y="178" font-size="12" text-anchor="middle">256 coeffs</text>
+<rect x="496" y="201" width="76" height="60" rx="3" fill="#dcebf9" stroke="#155b91" stroke-width="1.2"/>
+<text x="534" y="224" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="534" y="244" font-size="12" text-anchor="middle">256 coeffs</text>
+<rect x="578" y="201" width="76" height="60" rx="3" fill="#e3f4e9" stroke="#307753" stroke-width="1.2"/>
+<text x="616" y="224" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="616" y="244" font-size="12" text-anchor="middle">256 coeffs</text>
+<rect x="660" y="201" width="76" height="60" rx="3" fill="#f8ecd7" stroke="#a54c0b" stroke-width="1.2"/>
+<text x="698" y="224" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="698" y="244" font-size="12" text-anchor="middle">256 coeffs</text>
+<rect x="496" y="267" width="76" height="60" rx="3" fill="#dcebf9" stroke="#155b91" stroke-width="1.2"/>
+<text x="534" y="290" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="534" y="310" font-size="12" text-anchor="middle">256 coeffs</text>
+<rect x="578" y="267" width="76" height="60" rx="3" fill="#e3f4e9" stroke="#307753" stroke-width="1.2"/>
+<text x="616" y="290" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="616" y="310" font-size="12" text-anchor="middle">256 coeffs</text>
+<rect x="660" y="267" width="76" height="60" rx="3" fill="#f8ecd7" stroke="#a54c0b" stroke-width="1.2"/>
+<text x="698" y="290" font-size="12" font-weight="bold" text-anchor="middle">polynomial</text>
+<text x="698" y="310" font-size="12" text-anchor="middle">256 coeffs</text>
+<text x="615" y="124" font-size="19" font-weight="bold" text-anchor="middle">A</text>
+<text x="754" y="231" font-size="23" font-weight="bold" text-anchor="middle">×</text>
+<text x="813" y="124" font-size="19" font-weight="bold" text-anchor="middle">s</text>
+<rect x="772" y="135" width="82" height="60" rx="3" fill="#dcebf9" stroke="#155b91" stroke-width="1.2"/>
+<text x="813" y="159" font-size="17" font-weight="bold" text-anchor="middle">256</text>
+<text x="813" y="178" font-size="14" text-anchor="middle">coeffs</text>
+<rect x="772" y="201" width="82" height="60" rx="3" fill="#e3f4e9" stroke="#307753" stroke-width="1.2"/>
+<text x="813" y="225" font-size="17" font-weight="bold" text-anchor="middle">256</text>
+<text x="813" y="244" font-size="14" text-anchor="middle">coeffs</text>
+<rect x="772" y="267" width="82" height="60" rx="3" fill="#f8ecd7" stroke="#a54c0b" stroke-width="1.2"/>
+<text x="813" y="291" font-size="17" font-weight="bold" text-anchor="middle">256</text>
+<text x="813" y="310" font-size="14" text-anchor="middle">coeffs</text>
+<text x="615" y="351" font-size="18" font-weight="bold" text-anchor="middle">9 × 256 = 2,304 coeffs</text>
+<text x="813" y="351" font-size="18" font-weight="bold" text-anchor="middle">768</text>
+<text x="678" y="382" font-size="16" text-anchor="middle" fill="#53697c">2,304 independent coefficient positions</text>
+<line x1="450" y1="92" x2="450" y2="388" stroke="#d1dbe3" stroke-width="1.2"/>
+<rect x="86" y="404" width="728" height="76" rx="6" fill="#f1f6fa" stroke="#b9c7d2" stroke-width="1.2"/>
+<text x="450" y="434" font-size="24" font-weight="bold" text-anchor="middle">A × s + e → t</text>
+<text x="450" y="462" font-size="18" text-anchor="middle">s, e and t all contain 3 × 256 = 768 coefficients</text>
+</g></svg>

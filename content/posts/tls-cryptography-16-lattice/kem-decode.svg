@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
+<title id="title">Reading the bit from v minus s dot u</title><desc id="desc">Number line from -10 to 30. Values near 0 are read as bit 0 and values near 20 as bit 1. The example results -1 and 19 are marked.</desc>
+<rect width="960" height="300" fill="white"/>
+<defs><marker id="blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#155b91"/></marker><marker id="green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#307753"/></marker><marker id="orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a54c0b"/></marker><marker id="red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b3261e"/></marker><marker id="gray" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#7b8a97"/></marker><marker id="purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#6e4ca0"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif" fill="#192c40">
+<text x="30" y="36" font-size="22" font-weight="bold">Alice reads the bit by checking which value is closer: 0 or 20</text>
+<rect x="60.0" y="115" width="420.0" height="80" fill="#e6f2fb"/>
+<rect x="480.0" y="115" width="420.0" height="80" fill="#fff2e4"/>
+<text x="270.0" y="106" font-size="17" font-weight="bold" fill="#155b91" text-anchor="middle">read as bit 0</text>
+<text x="690.0" y="106" font-size="17" font-weight="bold" fill="#a54c0b" text-anchor="middle">read as bit 1</text>
+<line x1="480.0" y1="115" x2="480.0" y2="178" stroke="#192c40" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="81.0" y="164" width="378.0" height="12" rx="6" fill="#155b91" fill-opacity="0.22"/>
+<rect x="501.0" y="164" width="378.0" height="12" rx="6" fill="#a54c0b" fill-opacity="0.22"/>
+<line x1="60.0" y1="170" x2="900.0" y2="170" stroke="#192c40" stroke-width="2"/>
+<line x1="60.0" y1="164" x2="60.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="60.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">−10</text>
+<line x1="165.0" y1="164" x2="165.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="165.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">−5</text>
+<line x1="270.0" y1="164" x2="270.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="270.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">0</text>
+<line x1="375.0" y1="164" x2="375.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="375.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">5</text>
+<line x1="480.0" y1="164" x2="480.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="480.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">10</text>
+<line x1="585.0" y1="164" x2="585.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="585.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">15</text>
+<line x1="690.0" y1="164" x2="690.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="690.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">20</text>
+<line x1="795.0" y1="164" x2="795.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="795.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">25</text>
+<line x1="900.0" y1="164" x2="900.0" y2="176" stroke="#192c40" stroke-width="1.5"/>
+<text x="900.0" y="198" font-size="15" text-anchor="middle" fill="#7b8a97">30</text>
+<circle cx="270.0" cy="170" r="6" fill="white" stroke="#155b91" stroke-width="3"/>
+<text x="270.0" y="222" font-size="15" font-weight="bold" text-anchor="middle" fill="#155b91">m = 0 → 0</text>
+<circle cx="690.0" cy="170" r="6" fill="white" stroke="#a54c0b" stroke-width="3"/>
+<text x="690.0" y="222" font-size="15" font-weight="bold" text-anchor="middle" fill="#a54c0b">m = 1 → 20</text>
+<circle cx="249.0" cy="170" r="7" fill="#155b91" stroke="white" stroke-width="1.5"/>
+<text x="249.0" y="152.0" font-size="17" fill="#155b91" text-anchor="middle" font-weight="bold" stroke="white" stroke-width="3" paint-order="stroke">−1</text>
+<circle cx="669.0" cy="170" r="7" fill="#a54c0b" stroke="white" stroke-width="1.5"/>
+<text x="669.0" y="152.0" font-size="17" fill="#a54c0b" text-anchor="middle" font-weight="bold" stroke="white" stroke-width="3" paint-order="stroke">19</text>
+<text x="480" y="270" font-size="15" text-anchor="middle" fill="#7b8a97">Shaded bars: where the leftover noise can move the value in this example (−9 to +9).</text>
+</g></svg>
