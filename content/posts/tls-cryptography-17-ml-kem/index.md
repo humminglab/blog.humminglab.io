@@ -1,5 +1,5 @@
 ---
-title: "TLS/암호 알고리즘 쉽게 이해하기(17) - ML-KEM의 실제 구성과 OpenSSL 실습"
+title: "TLS/암호 알고리즘 쉽게 이해하기(17) - ML-KEM 키교환"
 date: "2026-12-06T08:00:00+09:00"
 lastmod: "2026-12-07T15:00:00+09:00"
 draft: false
