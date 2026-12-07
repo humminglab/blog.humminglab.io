@@ -1,0 +1,12 @@
+<rss xmlns:atom="http://www.w3.org/2005/Atom" version="2.0"><channel><title>Lattice - Tag - All about IoT</title><link>https://blog.humminglab.io/tags/lattice/</link><description>Lattice - Tag - All about IoT</description><generator>Hugo -- gohugo.io</generator><language>en</language><managingEditor>info@humminglab.io (HummingLab)</managingEditor><webMaster>info@humminglab.io (HummingLab)</webMaster><lastBuildDate>Sat, 05 Dec 2026 08:00:00 +0900</lastBuildDate><atom:link href="https://blog.humminglab.io/tags/lattice/" rel="self" type="application/rss+xml"/><item><title>TLS/암호 알고리즘 쉽게 이해하기(16) - 격자(Lattice)와 ML-KEM, ML-DSA의 기본 원리</title><link>https://blog.humminglab.io/posts/tls-cryptography-16-lattice/</link><pubDate>Sat, 05 Dec 2026 08:00:00 +0900</pubDate><author><name>YSLee</name><uri>https://www.humminglab.io</uri><email>info@humminglab.io</email></author><guid>https://blog.humminglab.io/posts/tls-cryptography-16-lattice/</guid><description><![CDATA[<p><a href="https://blog.humminglab.io/posts/tls-cryptography-15-pqc/" rel="">이전 글</a>에서는 양자내성암호 중 키 교환에 사용하는 ML-KEM과 전자서명에 사용하는 ML-DSA를 소개하였다. 두 이름의 ML은 Module-Lattice를 뜻한다.</p>
+<p><a href="https://blog.humminglab.io/posts/tls-cryptography-8-rsa/" rel="">RSA</a>는 소인수분해의 어려움을, <a href="https://blog.humminglab.io/posts/tls-cryptography-11-ecc/" rel="">ECC</a>는 타원곡선 이산로그 문제의 어려움을 이용하였다. ML-KEM과 ML-DSA는 격자(Lattice)의 점에 작은 오차를 섞으면 원래의 비밀을 찾기 어렵다는 성질을 이용한다.</p>
+<p>이번 글에서는 2차원 벡터의 덧셈, 정수 배, 내적과 2×2 행렬 계산으로 이 원리를 알아본다. 작은 숫자로 다음 순서대로 계산해 보기로 한다.</p>
+<pre class="mermaid">
+flowchart LR
+    L["격자<br/>두 벡터로 점 만들기"] --> W["LWE<br/>점에 작은 오차 섞기"]
+    W --> K["ML-KEM의 원리<br/>공개키로 비트 보내기"]
+    W --> D["ML-DSA의 원리<br/>서명하고 검증하기"]
+    K --> N["다음 글<br/>실제 ML-KEM 구현"]
+
+</pre>
+<p>실제 ML-KEM에서 추가로 사용하는 나머지 연산, 다항식, 시드와 OpenSSL 실습은 <a href="https://blog.humminglab.io/posts/tls-cryptography-17-ml-kem/" rel="">다음 글</a>에서 다룬다.</p>]]></description></item></channel></rss>

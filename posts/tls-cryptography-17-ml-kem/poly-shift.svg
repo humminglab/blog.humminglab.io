@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-labelledby="title desc">
+<title id="title">Multiplying a polynomial by X with X^4 = -1</title><desc id="desc">The coefficients (1,2,3,4) become (-4,1,2,3): each moves one place and the last wraps to the front with its sign changed.</desc>
+<rect width="960" height="330" fill="white"/>
+<defs><marker id="blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#155b91"/></marker><marker id="green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#307753"/></marker><marker id="orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a54c0b"/></marker><marker id="red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b3261e"/></marker><marker id="gray" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#7b8a97"/></marker><marker id="purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#6e4ca0"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif" fill="#192c40">
+<text x="30" y="36" font-size="22" font-weight="bold">Multiplying by X moves every number one place; the last one wraps with a sign change</text>
+<text x="226" y="128" font-size="17" font-weight="bold" text-anchor="end">a = 1 + 2X + 3X² + 4X³</text>
+<text x="226" y="258" font-size="17" font-weight="bold" text-anchor="end">X·a = −4 + X + 2X² + 3X³</text>
+<text x="295.0" y="80" font-size="15" fill="#7b8a97" text-anchor="middle">1</text>
+<rect x="250" y="90" width="90" height="56" rx="5" fill="#dcebf9" stroke="#155b91"/>
+<text x="295.0" y="126" font-size="22" font-weight="bold" text-anchor="middle">1</text>
+<rect x="250" y="220" width="90" height="56" rx="5" fill="#fde3d3" stroke="#a54c0b"/>
+<text x="295.0" y="256" font-size="22" font-weight="bold" text-anchor="middle" fill="#a54c0b">−4</text>
+<text x="405.0" y="80" font-size="15" fill="#7b8a97" text-anchor="middle">X</text>
+<rect x="360" y="90" width="90" height="56" rx="5" fill="#dcebf9" stroke="#155b91"/>
+<text x="405.0" y="126" font-size="22" font-weight="bold" text-anchor="middle">2</text>
+<rect x="360" y="220" width="90" height="56" rx="5" fill="#dcebf9" stroke="#155b91"/>
+<text x="405.0" y="256" font-size="22" font-weight="bold" text-anchor="middle" fill="#192c40">1</text>
+<text x="515.0" y="80" font-size="15" fill="#7b8a97" text-anchor="middle">X²</text>
+<rect x="470" y="90" width="90" height="56" rx="5" fill="#dcebf9" stroke="#155b91"/>
+<text x="515.0" y="126" font-size="22" font-weight="bold" text-anchor="middle">3</text>
+<rect x="470" y="220" width="90" height="56" rx="5" fill="#dcebf9" stroke="#155b91"/>
+<text x="515.0" y="256" font-size="22" font-weight="bold" text-anchor="middle" fill="#192c40">2</text>
+<text x="625.0" y="80" font-size="15" fill="#7b8a97" text-anchor="middle">X³</text>
+<rect x="580" y="90" width="90" height="56" rx="5" fill="#dcebf9" stroke="#155b91"/>
+<text x="625.0" y="126" font-size="22" font-weight="bold" text-anchor="middle">4</text>
+<rect x="580" y="220" width="90" height="56" rx="5" fill="#dcebf9" stroke="#155b91"/>
+<text x="625.0" y="256" font-size="22" font-weight="bold" text-anchor="middle" fill="#192c40">3</text>
+<line x1="295.0" y1="148" x2="405.0" y2="216" stroke="#155b91" stroke-width="2.2" marker-end="url(#blue)"/>
+<line x1="405.0" y1="148" x2="515.0" y2="216" stroke="#155b91" stroke-width="2.2" marker-end="url(#blue)"/>
+<line x1="515.0" y1="148" x2="625.0" y2="216" stroke="#155b91" stroke-width="2.2" marker-end="url(#blue)"/>
+<path d="M625.0 148 C 745.0 200, 135.0 150, 285.0 216" fill="none" stroke="#a54c0b" stroke-width="2.4" stroke-dasharray="7 4" marker-end="url(#orange)"/>
+<text x="720" y="210" font-size="16" font-weight="bold" fill="#a54c0b">4X⁴ = 4·(−1)</text>
+<text x="720" y="232" font-size="16" fill="#a54c0b">wraps to the first place</text>
+</g></svg>

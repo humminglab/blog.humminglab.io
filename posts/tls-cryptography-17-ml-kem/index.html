@@ -1,0 +1,598 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content="noodp"><title>TLS/암호 알고리즘 쉽게 이해하기(17) - ML-KEM의 실제 구성과 OpenSSL 실습 - All about IoT</title><meta name=Description content><meta property="og:url" content="https://blog.humminglab.io/posts/tls-cryptography-17-ml-kem/"><meta property="og:site_name" content="All about IoT"><meta property="og:title" content="TLS/암호 알고리즘 쉽게 이해하기(17) - ML-KEM의 실제 구성과 OpenSSL 실습"><meta property="og:description" content="이전 글에서는 2차원 벡터로 ML-KEM의 기본 원리를 알아보았다. Alice는 공개키 $\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e}$를 공개하고, Bob은 $\mathbf{u}=\mathbf{A}^{\mathsf T}\mathbf{r}+\mathbf{e}_1$과 $v=\mathbf{t}\cdot\mathbf{r}+e_2+20m$을 보낸다. Alice는 $v-\mathbf{s}\cdot\mathbf{u}$를 계산하여 비밀 부분을 지우고, 남은 값이 0과 20 중 어느 쪽에 가까운지로 비트를 읽는다.
+이 원리를 실제 암호로 사용하려면 몇 가지를 더해야 한다. 이번 글에서는 실제 ML-KEM-768이 16편의 원리에 무엇을 더하였는지 알아보고, OpenSSL로 실제 동작을 확인한다. 기호는 16편과 같이 행렬은 굵은 대문자($\mathbf{A}$), 벡터는 굵은 소문자($\mathbf{s}$), 숫자는 기울인 보통 글자($v$)로 쓴다.
+16편의 2차원 예 실제 ML-KEM-768 더한 이유 정수를 그대로 계산 3329로 나눈 나머지로 계산 계산값을 12비트 범위로 고정하고, 오차가 섞인 나머지 연산 식을 만든다 2차원 벡터, 2×2 행렬 계수 256개의 다항식 3개, 3×3 다항식 행렬 768차원을 적은 숫자로 표현하고 빠르게 계산한다 행렬 $\mathbf{A}$를 그대로 공개 32바이트 시드로 $\mathbf{A}$를 생성 공개키 크기를 줄인다 비트 1개 전송 256비트 난수를 캡슐로 보내고 32바이트 공유 비밀 생성 대칭키 암호에 사용할 공유 비밀을 만든다 $\mathbf{u}$, $v$를 그대로 전송 계수를 10비트, 4비트로 압축 캡슐 크기를 줄인다 이 글은 표의 순서대로 진행한다."><meta property="og:locale" content="en"><meta property="og:type" content="article"><meta property="article:section" content="posts"><meta property="article:published_time" content="2026-12-06T08:00:00+09:00"><meta property="article:modified_time" content="2026-12-07T15:00:00+09:00"><meta property="article:tag" content="Cryptography"><meta property="article:tag" content="PQC"><meta property="article:tag" content="ML-KEM"><meta property="article:tag" content="Module-LWE"><meta property="article:tag" content="OpenSSL"><meta property="og:see_also" content="https://blog.humminglab.io/posts/tls-cryptography-16-lattice/"><meta property="og:see_also" content="https://blog.humminglab.io/posts/tls-cryptography-15-pqc/"><meta property="og:see_also" content="https://blog.humminglab.io/posts/tls-cryptography-14-x509/"><meta property="og:see_also" content="https://blog.humminglab.io/posts/tls-cryptography-13-mac-aead/"><meta property="og:see_also" content="https://blog.humminglab.io/posts/tls-cryptography-12-ecc2/"><meta property="og:see_also" content="https://blog.humminglab.io/posts/tls-cryptography-11-ecc/"><meta name=twitter:card content="summary"><meta name=twitter:title content="TLS/암호 알고리즘 쉽게 이해하기(17) - ML-KEM의 실제 구성과 OpenSSL 실습"><meta name=twitter:description content="이전 글에서는 2차원 벡터로 ML-KEM의 기본 원리를 알아보았다. Alice는 공개키 $\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e}$를 공개하고, Bob은 $\mathbf{u}=\mathbf{A}^{\mathsf T}\mathbf{r}+\mathbf{e}_1$과 $v=\mathbf{t}\cdot\mathbf{r}+e_2+20m$을 보낸다. Alice는 $v-\mathbf{s}\cdot\mathbf{u}$를 계산하여 비밀 부분을 지우고, 남은 값이 0과 20 중 어느 쪽에 가까운지로 비트를 읽는다.
+이 원리를 실제 암호로 사용하려면 몇 가지를 더해야 한다. 이번 글에서는 실제 ML-KEM-768이 16편의 원리에 무엇을 더하였는지 알아보고, OpenSSL로 실제 동작을 확인한다. 기호는 16편과 같이 행렬은 굵은 대문자($\mathbf{A}$), 벡터는 굵은 소문자($\mathbf{s}$), 숫자는 기울인 보통 글자($v$)로 쓴다.
+16편의 2차원 예 실제 ML-KEM-768 더한 이유 정수를 그대로 계산 3329로 나눈 나머지로 계산 계산값을 12비트 범위로 고정하고, 오차가 섞인 나머지 연산 식을 만든다 2차원 벡터, 2×2 행렬 계수 256개의 다항식 3개, 3×3 다항식 행렬 768차원을 적은 숫자로 표현하고 빠르게 계산한다 행렬 $\mathbf{A}$를 그대로 공개 32바이트 시드로 $\mathbf{A}$를 생성 공개키 크기를 줄인다 비트 1개 전송 256비트 난수를 캡슐로 보내고 32바이트 공유 비밀 생성 대칭키 암호에 사용할 공유 비밀을 만든다 $\mathbf{u}$, $v$를 그대로 전송 계수를 10비트, 4비트로 압축 캡슐 크기를 줄인다 이 글은 표의 순서대로 진행한다."><meta name=application-name content="All about IoT"><meta name=apple-mobile-web-app-title content="All about IoT"><meta name=theme-color content="#f8f8f8"><link rel="shortcut icon" type=image/x-icon href=/favicon.ico><link rel=icon type=image/png sizes=32x32 href=/favicon-32x32.png><link rel=icon type=image/png sizes=16x16 href=/favicon-16x16.png><link rel=apple-touch-icon sizes=180x180 href=/apple-touch-icon.png><link rel=canonical href=https://blog.humminglab.io/posts/tls-cryptography-17-ml-kem/><link rel=prev href=https://blog.humminglab.io/posts/tls-cryptography-16-lattice/><link rel=stylesheet href=/css/main.min.css><link rel=stylesheet href=/css/style.min.css><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","headline":"TLS/암호 알고리즘 쉽게 이해하기(17) - ML-KEM의 실제 구성과 OpenSSL 실습","inLanguage":"en","mainEntityOfPage":{"@type":"WebPage","@id":"https://blog.humminglab.io/posts/tls-cryptography-17-ml-kem/"},"genre":"posts","keywords":["Cryptography","PQC","ML-KEM","Module-LWE","OpenSSL"],"wordcount":3178,"url":"https://blog.humminglab.io/posts/tls-cryptography-17-ml-kem/","datePublished":"2026-12-06T08:00:00+09:00","dateModified":"2026-12-07T15:00:00+09:00","publisher":{"@type":"Organization","name":"HummingLab"},"author":[{"@type":"Person","name":"YSLee","url":"https://www.humminglab.io"}],"description":""}</script></head><body data-instant-intensity=viewport class="tw:flex tw:min-h-screen tw:flex-col"><script>function setTheme(e){document.body.setAttribute("theme",e),document.documentElement.className=e,document.documentElement.style.setProperty("color-scheme",e==="light"?"light":"dark"),e==="light"?document.documentElement.classList.remove("dark"):document.documentElement.classList.add("dark"),window.theme=e,window.isDark=window.theme!=="light"}function saveTheme(e){window.localStorage&&localStorage.setItem("theme",e)}function getMeta(e){const t=document.getElementsByTagName("meta");for(let n=0;n<t.length;n++)if(t[n].getAttribute("name")===e)return t[n];return""}if(window.localStorage&&localStorage.getItem("theme")){let e=localStorage.getItem("theme");e==="light"||e==="dark"?setTheme(e):setTheme(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}else""==="light"||""==="dark"?(setTheme(""),saveTheme("")):(saveTheme("auto"),setTheme(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));let metaColors={light:"#f8f8f8",dark:"#161b22"};getMeta("theme-color").content=metaColors[document.body.getAttribute("theme")],window.switchThemeEventSet=new Set</script><div id=back-to-top></div><div id=mask></div><header class="desktop tw:print:hidden!" id=header-desktop><div class=header-wrapper><div class=header-title><a href=/ title="All about IoT">All about IoT</a></div><div class=menu><div class=menu-inner><a class=menu-item href=/posts/>Posts </a><a class=menu-item href=/tags/>Tags </a><a class=menu-item href=/categories/>Categories </a><a class=menu-item href=https://www.humminglab.io/ rel="noopener noreferrer" target=_blank>HummingLab </a><span class="menu-item delimiter"></span><button class="menu-item theme-switch" aria-label="Switch Theme">
+<svg class="icon" viewBox="0 0 512 512"><path d="M8 256c0 136.966 111.033 248 248 248s248-111.034 248-248S392.966 8 256 8 8 119.033 8 256zm248 184V72c101.705.0 184 82.311 184 184 0 101.705-82.311 184-184 184z"/></svg></button></div></div></div></header><header class="mobile tw:print:hidden!" id=header-mobile><div class=header-container><div class=header-wrapper><div class=header-title><a href=/ title="All about IoT">All about IoT</a></div><div class=menu-toggle id=menu-toggle-mobile><span></span><span></span><span></span></div></div><div class=menu id=menu-mobile><a class=menu-item href=/posts/ title>Posts</a><a class=menu-item href=/tags/ title>Tags</a><a class=menu-item href=/categories/ title>Categories</a><a class=menu-item href=https://www.humminglab.io/ title rel="noopener noreferrer" target=_blank>HummingLab</a><button class="menu-item theme-switch tw:w-full" aria-label="Switch Theme">
+<svg class="icon" viewBox="0 0 512 512"><path d="M8 256c0 136.966 111.033 248 248 248s248-111.034 248-248S392.966 8 256 8 8 119.033 8 256zm248 184V72c101.705.0 184 82.311 184 184 0 101.705-82.311 184-184 184z"/></svg></button></div></div></header><div class="search-dropdown desktop"><div id=search-dropdown-desktop></div></div><div class="search-dropdown mobile"><div id=search-dropdown-mobile></div></div><main class="tw:mx-4 tw:flex-1"><div class="toc tw:print:hidden!" id=toc-auto><h2 class=toc-title>Contents</h2><div class=toc-content id=toc-content-auto><nav id=TableOfContents><ul><li><a href=#나머지-연산mod-q을-더하는-이유>나머지 연산(mod q)을 더하는 이유</a><ul><li><a href=#숫자를-원-위에-놓기>숫자를 원 위에 놓기</a></li><li><a href=#반올림이-통하지-않는-이유>반올림이 통하지 않는 이유</a></li><li><a href=#오차를-추측하는-방법과-작은-비밀>오차를 추측하는 방법과 작은 비밀</a></li><li><a href=#q--3329>q = 3329</a></li></ul></li><li><a href=#다항식으로-큰-행렬-줄이기>다항식으로 큰 행렬 줄이기</a><ul><li><a href=#16편의-기저를-다항식으로-쓰기>16편의 기저를 다항식으로 쓰기</a></li><li><a href=#4차원으로-늘려-보기>4차원으로 늘려 보기</a></li><li><a href=#ml-kem-768의-행렬>ML-KEM-768의 행렬</a></li><li><a href=#ntt-빠른-다항식-곱셈>NTT: 빠른 다항식 곱셈</a></li></ul></li><li><a href=#짧은-시드로-행렬과-비밀-만들기>짧은 시드로 행렬과 비밀 만들기</a><ul><li><a href=#시드로-보내는-공개-행렬>시드로 보내는 공개 행렬</a></li><li><a href=#작은-수로-만드는-비밀과-오차>작은 수로 만드는 비밀과 오차</a></li><li><a href=#키-생성-과정>키 생성 과정</a></li></ul></li><li><a href=#실제로-주고받는-데이터와-절차>실제로 주고받는 데이터와 절차</a><ul><li><a href=#키-생성-공개키와-개인키>키 생성: 공개키와 개인키</a></li><li><a href=#캡슐화-bob>캡슐화: Bob</a></li><li><a href=#압축>압축</a></li><li><a href=#역캡슐화-alice>역캡슐화: Alice</a></li><li><a href=#전체-절차>전체 절차</a></li><li><a href=#파라미터와-데이터-크기>파라미터와 데이터 크기</a></li></ul></li><li><a href=#openssl로-동작-확인>OpenSSL로 동작 확인</a><ul><li><a href=#alice의-개인키와-공개키-생성>Alice의 개인키와 공개키 생성</a></li><li><a href=#bob의-캡슐화-encapsulation>Bob의 캡슐화 (Encapsulation)</a></li><li><a href=#alice의-역캡슐화-decapsulation>Alice의 역캡슐화 (Decapsulation)</a></li></ul></li><li><a href=#정리>정리</a></li></ul></nav></div></div><dialog id=toc-dialog class="tw:max-w-full tw:w-full tw:max-h-full tw:h-full tw:ml-16"><div class="toc tw:mx-4 tw:max-w-full"><h2 class="tw:mx-0 tw:my-6 tw:uppercase tw:text-2xl">Contents</h2><div class=toc-content><nav id=TableOfContents><ul><li><a href=#나머지-연산mod-q을-더하는-이유>나머지 연산(mod q)을 더하는 이유</a><ul><li><a href=#숫자를-원-위에-놓기>숫자를 원 위에 놓기</a></li><li><a href=#반올림이-통하지-않는-이유>반올림이 통하지 않는 이유</a></li><li><a href=#오차를-추측하는-방법과-작은-비밀>오차를 추측하는 방법과 작은 비밀</a></li><li><a href=#q--3329>q = 3329</a></li></ul></li><li><a href=#다항식으로-큰-행렬-줄이기>다항식으로 큰 행렬 줄이기</a><ul><li><a href=#16편의-기저를-다항식으로-쓰기>16편의 기저를 다항식으로 쓰기</a></li><li><a href=#4차원으로-늘려-보기>4차원으로 늘려 보기</a></li><li><a href=#ml-kem-768의-행렬>ML-KEM-768의 행렬</a></li><li><a href=#ntt-빠른-다항식-곱셈>NTT: 빠른 다항식 곱셈</a></li></ul></li><li><a href=#짧은-시드로-행렬과-비밀-만들기>짧은 시드로 행렬과 비밀 만들기</a><ul><li><a href=#시드로-보내는-공개-행렬>시드로 보내는 공개 행렬</a></li><li><a href=#작은-수로-만드는-비밀과-오차>작은 수로 만드는 비밀과 오차</a></li><li><a href=#키-생성-과정>키 생성 과정</a></li></ul></li><li><a href=#실제로-주고받는-데이터와-절차>실제로 주고받는 데이터와 절차</a><ul><li><a href=#키-생성-공개키와-개인키>키 생성: 공개키와 개인키</a></li><li><a href=#캡슐화-bob>캡슐화: Bob</a></li><li><a href=#압축>압축</a></li><li><a href=#역캡슐화-alice>역캡슐화: Alice</a></li><li><a href=#전체-절차>전체 절차</a></li><li><a href=#파라미터와-데이터-크기>파라미터와 데이터 크기</a></li></ul></li><li><a href=#openssl로-동작-확인>OpenSSL로 동작 확인</a><ul><li><a href=#alice의-개인키와-공개키-생성>Alice의 개인키와 공개키 생성</a></li><li><a href=#bob의-캡슐화-encapsulation>Bob의 캡슐화 (Encapsulation)</a></li><li><a href=#alice의-역캡슐화-decapsulation>Alice의 역캡슐화 (Decapsulation)</a></li></ul></li><li><a href=#정리>정리</a></li></ul></nav></div></div></dialog><script>document.getElementsByTagName("main")[0].setAttribute("autoTOC","true")</script><article class="page single tw:print:w-full! tw:print:max-w-none! tw:print:m-0! tw:print:p-0!"><h1 class=single-title data-pagefind-meta=date:2026-12-06 data-pagefind-body>TLS/암호 알고리즘 쉽게 이해하기(17) - ML-KEM의 실제 구성과 OpenSSL 실습</h1><div class=post-meta><div class=post-meta-line><span class=post-author><span class=author><span class=screen-reader-text></span><a href=https://blog.humminglab.io/authors/yslee/><img class="tw:inline-block tw:max-h-4 tw:rounded-full tw:translate-y-[-2px] tw:mr-1" src='https://www.gravatar.com/avatar/ebfb7d4b2184ae7b5f72ef31ebd7cc61?s=240&d=mp' alt="YSLee avatar" height=16 width=16>YSLee</a></span>
+</span>&nbsp;<span class=post-category>included in </span>&nbsp;<span class=post-category>category <a href=/categories/security/><svg class="icon" viewBox="0 0 512 512"><path d="M464 128H272l-54.63-54.63c-6-6-14.14-9.37-22.63-9.37H48C21.49 64 0 85.49.0 112v288c0 26.51 21.49 48 48 48h416c26.51.0 48-21.49 48-48V176c0-26.51-21.49-48-48-48zm0 272H48V112h140.12l54.63 54.63c6 6 14.14 9.37 22.63 9.37H464v224z"/></svg>Security</a></span>&nbsp;<span class=post-category>and</span>&nbsp;<span class=post-series>series <a href=/series/tls/%EC%95%94%ED%98%B8-%EC%95%8C%EA%B3%A0%EB%A6%AC%EC%A6%98-%EC%89%BD%EA%B2%8C-%EC%9D%B4%ED%95%B4%ED%95%98%EA%B8%B0/><svg class="icon" viewBox="0 0 512 512"><path d="M464 32H48C21.49 32 0 53.49.0 80v352c0 26.51 21.49 48 48 48h416c26.51.0 48-21.49 48-48V80c0-26.51-21.49-48-48-48zm-6 4e2H54a6 6 0 01-6-6V86a6 6 0 016-6h404a6 6 0 016 6v340a6 6 0 01-6 6zm-42-92v24c0 6.627-5.373 12-12 12H204c-6.627.0-12-5.373-12-12v-24c0-6.627 5.373-12 12-12h2e2c6.627.0 12 5.373 12 12zm0-96v24c0 6.627-5.373 12-12 12H204c-6.627.0-12-5.373-12-12v-24c0-6.627 5.373-12 12-12h2e2c6.627.0 12 5.373 12 12zm0-96v24c0 6.627-5.373 12-12 12H204c-6.627.0-12-5.373-12-12v-24c0-6.627 5.373-12 12-12h2e2c6.627.0 12 5.373 12 12zm-252 12c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36zm0 96c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36zm0 96c0 19.882-16.118 36-36 36s-36-16.118-36-36 16.118-36 36-36 36 16.118 36 36z"/></svg>TLS/암호 알고리즘 쉽게 이해하기</a></span></div><div class=post-meta-line><svg class="icon" viewBox="0 0 448 512"><path d="M148 288h-40c-6.6.0-12-5.4-12-12v-40c0-6.6 5.4-12 12-12h40c6.6.0 12 5.4 12 12v40c0 6.6-5.4 12-12 12zm108-12v-40c0-6.6-5.4-12-12-12h-40c-6.6.0-12 5.4-12 12v40c0 6.6 5.4 12 12 12h40c6.6.0 12-5.4 12-12zm96 0v-40c0-6.6-5.4-12-12-12h-40c-6.6.0-12 5.4-12 12v40c0 6.6 5.4 12 12 12h40c6.6.0 12-5.4 12-12zm-96 96v-40c0-6.6-5.4-12-12-12h-40c-6.6.0-12 5.4-12 12v40c0 6.6 5.4 12 12 12h40c6.6.0 12-5.4 12-12zm-96 0v-40c0-6.6-5.4-12-12-12h-40c-6.6.0-12 5.4-12 12v40c0 6.6 5.4 12 12 12h40c6.6.0 12-5.4 12-12zm192 0v-40c0-6.6-5.4-12-12-12h-40c-6.6.0-12 5.4-12 12v40c0 6.6 5.4 12 12 12h40c6.6.0 12-5.4 12-12zm96-260v352c0 26.5-21.5 48-48 48H48c-26.5.0-48-21.5-48-48V112c0-26.5 21.5-48 48-48h48V12c0-6.6 5.4-12 12-12h40c6.6.0 12 5.4 12 12v52h128V12c0-6.6 5.4-12 12-12h40c6.6.0 12 5.4 12 12v52h48c26.5.0 48 21.5 48 48zm-48 346V160H48v298c0 3.3 2.7 6 6 6h340c3.3.0 6-2.7 6-6z"/></svg>&nbsp;<time datetime=2026-12-06>2026-12-06</time>&nbsp;<svg class="icon" viewBox="0 0 576 512"><path d="M402.3 344.9l32-32c5-5 13.7-1.5 13.7 5.7V464c0 26.5-21.5 48-48 48H48c-26.5.0-48-21.5-48-48V112c0-26.5 21.5-48 48-48h273.5c7.1.0 10.7 8.6 5.7 13.7l-32 32c-1.5 1.5-3.5 2.3-5.7 2.3H48v352h352V350.5c0-2.1.8-4.1 2.3-5.6zm156.6-201.8L296.3 405.7l-90.4 10c-26.2 2.9-48.5-19.2-45.6-45.6l10-90.4L432.9 17.1c22.9-22.9 59.9-22.9 82.7.0l43.2 43.2c22.9 22.9 22.9 60 .1 82.8zM460.1 174 402 115.9 216.2 301.8l-7.3 65.3 65.3-7.3L460.1 174zm64.8-79.7-43.2-43.2c-4.1-4.1-10.8-4.1-14.8.0L436 82l58.1 58.1 30.9-30.9c4-4.2 4-10.8-.1-14.9z"/></svg>&nbsp;<time datetime=2026-12-07>2026-12-07</time>&nbsp;<svg class="icon" viewBox="0 0 512 512"><path d="M497.9 142.1l-46.1 46.1c-4.7 4.7-12.3 4.7-17 0l-111-111c-4.7-4.7-4.7-12.3.0-17l46.1-46.1c18.7-18.7 49.1-18.7 67.9.0l60.1 60.1c18.8 18.7 18.8 49.1.0 67.9zM284.2 99.8 21.6 362.4.4 483.9c-2.9 16.4 11.4 30.6 27.8 27.8l121.5-21.3 262.6-262.6c4.7-4.7 4.7-12.3.0-17l-111-111c-4.8-4.7-12.4-4.7-17.1.0zM124.1 339.9c-5.5-5.5-5.5-14.3.0-19.8l154-154c5.5-5.5 14.3-5.5 19.8.0s5.5 14.3.0 19.8l-154 154c-5.5 5.5-14.3 5.5-19.8.0zM88 424h48v36.3l-64.5 11.3-31.1-31.1L51.7 376H88v48z"/></svg>&nbsp;3178 words&nbsp;
+<svg class="icon" viewBox="0 0 512 512"><path d="M256 8C119 8 8 119 8 256s111 248 248 248 248-111 248-248S393 8 256 8zm0 448c-110.5.0-2e2-89.5-2e2-2e2S145.5 56 256 56s2e2 89.5 2e2 2e2-89.5 2e2-2e2 2e2zm61.8-104.4-84.9-61.7c-3.1-2.3-4.9-5.9-4.9-9.7V116c0-6.6 5.4-12 12-12h32c6.6.0 12 5.4 12 12v141.7l66.8 48.6c5.4 3.9 6.5 11.4 2.6 16.8L334.6 349c-3.9 5.3-11.4 6.5-16.8 2.6z"/></svg>&nbsp;14 minutes&nbsp;</div></div><div class="details series-nav open"><div class="details-summary series-title"><span>Series - </span><span class=details-icon><svg class="icon" viewBox="0 0 256 512"><path d="M224.3 273l-136 136c-9.4 9.4-24.6 9.4-33.9.0l-22.6-22.6c-9.4-9.4-9.4-24.6.0-33.9l96.4-96.4-96.4-96.4c-9.4-9.4-9.4-24.6.0-33.9L54.3 103c9.4-9.4 24.6-9.4 33.9.0l136 136c9.5 9.4 9.5 24.6.1 34z"/></svg></span></div><div class="details-content series-content"><nav><ul><li><span class=active>TLS/암호 알고리즘 쉽게 이해하기(17) - ML-KEM의 실제 구성과 OpenSSL 실습</span></li><li><a href=/posts/tls-cryptography-16-lattice/>TLS/암호 알고리즘 쉽게 이해하기(16) - 격자(Lattice)와 ML-KEM, ML-DSA의 기본 원리</a></li><li><a href=/posts/tls-cryptography-15-pqc/>TLS/암호 알고리즘 쉽게 이해하기(15) - RSA와 ECC 다음은? 양자내성암호</a></li><li><a href=/posts/tls-cryptography-14-x509/>TLS/암호 알고리즘 쉽게 이해하기(14) - PKI and X.509</a></li><li><a href=/posts/tls-cryptography-13-mac-aead/>TLS/암호 알고리즘 쉽게 이해하기(13) - MAC, AE, AEAD</a></li><li><a href=/posts/tls-cryptography-12-ecc2/>TLS/암호 알고리즘 쉽게 이해하기(12) - ECDH, ECDSA</a></li><li><a href=/posts/tls-cryptography-11-ecc/>TLS/암호 알고리즘 쉽게 이해하기(11) - Elliptic Curve Cryptography(ECC)</a></li><li><a href=/posts/tls-cryptography-10-hash/>TLS/암호 알고리즘 쉽게 이해하기(10) - Hash</a></li><li><a href=/posts/tls-cryptography-9-dsa/>TLS/암호 알고리즘 쉽게 이해하기(9) - Digital Signature</a></li><li><a href=/posts/tls-cryptography-8-rsa/>TLS/암호 알고리즘 쉽게 이해하기(8) - RSA</a></li><li><a href=/posts/tls-cryptography-7-diffie-hellman/>TLS/암호 알고리즘 쉽게 이해하기(7) - Diffie-Hellman Key Exchange</a></li><li><a href=/posts/tls-cryptography-6-math/>TLS/암호 알고리즘 쉽게 이해하기(6) - 이산 대수</a></li><li><a href=/posts/tls-cryptography-5-stream-cipher/>TLS/암호 알고리즘 쉽게 이해하기(5) - Stream Cipher</a></li><li><a href=/posts/tls-cryptography-4-block-cipher-mode/>TLS/암호 알고리즘 쉽게 이해하기(4) - Block Cipher Mode</a></li><li><a href=/posts/tls-cryptography-3-block-cipher/>TLS/암호 알고리즘 쉽게 이해하기(3) - Block Cipher</a></li><li><a href=/posts/tls-cryptography-2-random/>TLS/암호 알고리즘 쉽게 이해하기(2) - Random</a></li><li><a href=/posts/tls-cryptography-1-overview/>TLS/암호 알고리즘 쉽게 이해하기(1) - 개요</a></li></ul></nav></div></div><div class="details toc tw:print:block!" id=toc-static data-kept><div class="details-summary toc-title"><span>Contents</span>
+<span class=details-icon><svg class="icon" viewBox="0 0 256 512"><path d="M224.3 273l-136 136c-9.4 9.4-24.6 9.4-33.9.0l-22.6-22.6c-9.4-9.4-9.4-24.6.0-33.9l96.4-96.4-96.4-96.4c-9.4-9.4-9.4-24.6.0-33.9L54.3 103c9.4-9.4 24.6-9.4 33.9.0l136 136c9.5 9.4 9.5 24.6.1 34z"/></svg></span></div><div class="details-content toc-content" id=toc-content-static><nav id=TableOfContents><ul><li><a href=#나머지-연산mod-q을-더하는-이유>나머지 연산(mod q)을 더하는 이유</a><ul><li><a href=#숫자를-원-위에-놓기>숫자를 원 위에 놓기</a></li><li><a href=#반올림이-통하지-않는-이유>반올림이 통하지 않는 이유</a></li><li><a href=#오차를-추측하는-방법과-작은-비밀>오차를 추측하는 방법과 작은 비밀</a></li><li><a href=#q--3329>q = 3329</a></li></ul></li><li><a href=#다항식으로-큰-행렬-줄이기>다항식으로 큰 행렬 줄이기</a><ul><li><a href=#16편의-기저를-다항식으로-쓰기>16편의 기저를 다항식으로 쓰기</a></li><li><a href=#4차원으로-늘려-보기>4차원으로 늘려 보기</a></li><li><a href=#ml-kem-768의-행렬>ML-KEM-768의 행렬</a></li><li><a href=#ntt-빠른-다항식-곱셈>NTT: 빠른 다항식 곱셈</a></li></ul></li><li><a href=#짧은-시드로-행렬과-비밀-만들기>짧은 시드로 행렬과 비밀 만들기</a><ul><li><a href=#시드로-보내는-공개-행렬>시드로 보내는 공개 행렬</a></li><li><a href=#작은-수로-만드는-비밀과-오차>작은 수로 만드는 비밀과 오차</a></li><li><a href=#키-생성-과정>키 생성 과정</a></li></ul></li><li><a href=#실제로-주고받는-데이터와-절차>실제로 주고받는 데이터와 절차</a><ul><li><a href=#키-생성-공개키와-개인키>키 생성: 공개키와 개인키</a></li><li><a href=#캡슐화-bob>캡슐화: Bob</a></li><li><a href=#압축>압축</a></li><li><a href=#역캡슐화-alice>역캡슐화: Alice</a></li><li><a href=#전체-절차>전체 절차</a></li><li><a href=#파라미터와-데이터-크기>파라미터와 데이터 크기</a></li></ul></li><li><a href=#openssl로-동작-확인>OpenSSL로 동작 확인</a><ul><li><a href=#alice의-개인키와-공개키-생성>Alice의 개인키와 공개키 생성</a></li><li><a href=#bob의-캡슐화-encapsulation>Bob의 캡슐화 (Encapsulation)</a></li><li><a href=#alice의-역캡슐화-decapsulation>Alice의 역캡슐화 (Decapsulation)</a></li></ul></li><li><a href=#정리>정리</a></li></ul></nav></div></div><div class=content id=content data-pagefind-body><p><a href=https://blog.humminglab.io/posts/tls-cryptography-16-lattice/ rel>이전 글</a>에서는 2차원 벡터로 ML-KEM의 기본 원리를 알아보았다. Alice는 공개키 $\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e}$를 공개하고, Bob은 $\mathbf{u}=\mathbf{A}^{\mathsf T}\mathbf{r}+\mathbf{e}_1$과 $v=\mathbf{t}\cdot\mathbf{r}+e_2+20m$을 보낸다. Alice는 $v-\mathbf{s}\cdot\mathbf{u}$를 계산하여 비밀 부분을 지우고, 남은 값이 0과 20 중 어느 쪽에 가까운지로 비트를 읽는다.</p><p>이 원리를 실제 암호로 사용하려면 몇 가지를 더해야 한다. 이번 글에서는 실제 ML-KEM-768이 16편의 원리에 무엇을 더하였는지 알아보고, OpenSSL로 실제 동작을 확인한다. 기호는 16편과 같이 행렬은 굵은 대문자($\mathbf{A}$), 벡터는 굵은 소문자($\mathbf{s}$), 숫자는 기울인 보통 글자($v$)로 쓴다.</p><div class=table-wrapper><table><thead><tr><th>16편의 2차원 예</th><th>실제 ML-KEM-768</th><th>더한 이유</th></tr></thead><tbody><tr><td>정수를 그대로 계산</td><td>3329로 나눈 나머지로 계산</td><td>계산값을 12비트 범위로 고정하고, 오차가 섞인 나머지 연산 식을 만든다</td></tr><tr><td>2차원 벡터, 2×2 행렬</td><td>계수 256개의 다항식 3개, 3×3 다항식 행렬</td><td>768차원을 적은 숫자로 표현하고 빠르게 계산한다</td></tr><tr><td>행렬 $\mathbf{A}$를 그대로 공개</td><td>32바이트 시드로 $\mathbf{A}$를 생성</td><td>공개키 크기를 줄인다</td></tr><tr><td>비트 1개 전송</td><td>256비트 난수를 캡슐로 보내고 32바이트 공유 비밀 생성</td><td>대칭키 암호에 사용할 공유 비밀을 만든다</td></tr><tr><td>$\mathbf{u}$, $v$를 그대로 전송</td><td>계수를 10비트, 4비트로 압축</td><td>캡슐 크기를 줄인다</td></tr></tbody></table></div><p>이 글은 표의 순서대로 진행한다.</p><pre class=mermaid>
+flowchart LR
+    M["나머지 연산<br>mod 3329"] --> P["다항식<br>Module-Lattice"]
+    P --> S["시드<br>A, s, e 생성"]
+    S --> K["KEM 절차<br>주고받는 데이터"]
+    K --> O["OpenSSL 실습"]
+
+</pre><h2 id=나머지-연산mod-q을-더하는-이유 class=headerLink><a href=#%eb%82%98%eb%a8%b8%ec%a7%80-%ec%97%b0%ec%82%b0mod-q%ec%9d%84-%eb%8d%94%ed%95%98%eb%8a%94-%ec%9d%b4%ec%9c%a0 class=header-mark></a>나머지 연산(mod q)을 더하는 이유</h2><h3 id=숫자를-원-위에-놓기 class=headerLink><a href=#%ec%88%ab%ec%9e%90%eb%a5%bc-%ec%9b%90-%ec%9c%84%ec%97%90-%eb%86%93%ea%b8%b0 class=header-mark></a>숫자를 원 위에 놓기</h3><p>16편의 계산을 768차원으로 늘리고 곱셈을 반복하면 숫자가 계속 커진다. ML-KEM은 모든 계산 결과를 $q=3329$로 나눈 나머지로 바꾼다. 결과는 항상 0부터 3328 사이에 있으므로 숫자 하나를 12비트($2^{12}=4096$)로 저장할 수 있다.</p><p>나머지 연산을 하면 수들은 직선이 아니라 원 위에 놓인다. 3328 다음은 0이고, $-1$은 3328과 같다. 16편의 예에 작은 $q=41$을 적용하여 확인해 보자. 비트 1을 표시하는 값 20은 41의 절반 정도이다. 실제 ML-KEM도 3329의 절반 정도인 1665를 사용한다.</p><p>16편 예의 값 $\mathbf{t}=(2,6)$, $\mathbf{u}=(8,1)$, $v=29$(비트 1) 또는 $9$(비트 0)는 모두 0부터 40 사이에 있으므로 나머지 연산을 해도 그대로이다. Alice의 계산 결과는 다음과 같다.</p><div class=table-wrapper><table><thead><tr><th></th><th style=text-align:right>비트 0</th><th style=text-align:right>비트 1</th></tr></thead><tbody><tr><td>$v-\mathbf{s}\cdot\mathbf{u}$</td><td style=text-align:right>$9-10=-1$</td><td style=text-align:right>$29-10=19$</td></tr><tr><td>41로 나눈 나머지</td><td style=text-align:right>40</td><td style=text-align:right>19</td></tr><tr><td>원 위에서 가까운 기준값</td><td style=text-align:right>0 (한 칸 차이)</td><td style=text-align:right>20 (한 칸 차이)</td></tr><tr><td>Alice가 읽은 비트</td><td style=text-align:right>0</td><td style=text-align:right>1</td></tr></tbody></table></div><figure><img src=/posts/tls-cryptography-17-ml-kem/mod-circle.svg alt="0부터 40까지를 원 위에 배치한 그림. 40은 0의 바로 옆에 있어 비트 0으로, 19는 20의 바로 옆에 있어 비트 1로 읽는다."><figcaption><p>mod 41에서는 40이 0의 바로 옆에 있다</p></figcaption></figure><p>40은 직선에서는 0과 멀지만 원 위에서는 0의 바로 옆이다. Alice는 결과가 원 위에서 0에 가까운지, 20에 가까운지로 비트를 읽는다.</p><h3 id=반올림이-통하지-않는-이유 class=headerLink><a href=#%eb%b0%98%ec%98%ac%eb%a6%bc%ec%9d%b4-%ed%86%b5%ed%95%98%ec%a7%80-%ec%95%8a%eb%8a%94-%ec%9d%b4%ec%9c%a0 class=header-mark></a>반올림이 통하지 않는 이유</h3><p>16편에서 Chuck은 공개값에 역행렬을 곱하여 $\mathbf{A}^{-1}\mathbf{t}=\mathbf{s}+\mathbf{A}^{-1}\mathbf{e}=(1.2,1.6)$을 얻었다. 오차에서 온 부분 $\mathbf{A}^{-1}\mathbf{e}=(0.2,-0.4)$가 작아서 반올림만 해도 비밀 $(1,2)$가 나왔다.</p><p>나머지 연산은 정수만 다루므로 역행렬 공식의 $\frac{1}{10}$ 대신 10과 곱하면 1이 되는 수를 곱한다. 41은 1과 자기 자신으로만 나누어지는 수(소수)이므로, mod 41에서는 0이 아닌 수마다 이런 수가 항상 있다. $10\times37=370=9\times41+1$이므로 mod 41에서는 37을 곱하는 것이 10으로 나누는 것과 같다. 따라서 mod 41에서 역행렬은 다음과 같다.</p>$$
+\mathbf{A}^{-1}=\frac{1}{10}\begin{pmatrix}3&1\\-1&3\end{pmatrix}\;\longrightarrow\;37\begin{pmatrix}3&1\\-1&3\end{pmatrix}\bmod 41
+$$<p>16편과 같은 계산을 mod 41에서 해 보자. 아래에서 $\equiv$는 41로 나눈 나머지가 같다는 뜻이다.</p>$$
+\begin{aligned}
+\mathbf{A}^{-1}\mathbf{t}&=\mathbf{s}+\mathbf{A}^{-1}\mathbf{e} &&\quad \text{16편과 같은 식}\\[6pt]
+\mathbf{A}^{-1}\mathbf{e}&=37\begin{pmatrix}3\times1+1\times(-1)\\-1\times1+3\times(-1)\end{pmatrix}=\begin{pmatrix}74\\-148\end{pmatrix}\equiv\begin{pmatrix}33\\16\end{pmatrix} &&\quad \text{16편에서는 }(0.2,-0.4)\\[6pt]
+\mathbf{A}^{-1}\mathbf{t}&\equiv\begin{pmatrix}1\\2\end{pmatrix}+\begin{pmatrix}33\\16\end{pmatrix}=\begin{pmatrix}34\\18\end{pmatrix} &&\quad \text{Chuck이 얻는 값}
+\end{aligned}
+$$<p>정수 계산에서 0.2였던 오차 부분이 33이 되었다. 작은 오차에 37을 곱하고 41로 나눈 나머지를 취하면 더 이상 작은 값으로 남지 않기 때문이다. Chuck이 얻은 $(34,18)$은 비밀 $(1,2)$와 관계가 없어 보이는 값이며, 16편처럼 소수점 아래를 반올림하여 비밀을 구할 수 없다. 역행렬은 나머지 연산에서도 쉽게 구할 수 있지만, 섞여 들어간 $\mathbf{A}^{-1}\mathbf{e}$가 큰 값이 되어 반올림으로는 떼어 낼 수 없다. 실제 ML-KEM의 $\mathbf{A}$는 이 예처럼 수직인 기저가 아니라 무작위로 만든 행렬이며, 나머지 연산과 작은 오차, 큰 차원을 함께 사용한다.</p><p>오차가 없다면 $\mathbf{A}^{-1}\mathbf{t}$가 정확히 $(1,2)$가 된다. 나머지 연산만으로는 부족하고 오차가 반드시 있어야 하는 이유이다.</p><h3 id=오차를-추측하는-방법과-작은-비밀 class=headerLink><a href=#%ec%98%a4%ec%b0%a8%eb%a5%bc-%ec%b6%94%ec%b8%a1%ed%95%98%eb%8a%94-%eb%b0%a9%eb%b2%95%ea%b3%bc-%ec%9e%91%ec%9d%80-%eb%b9%84%eb%b0%80 class=header-mark></a>오차를 추측하는 방법과 작은 비밀</h3><p>Chuck이 16편처럼 오차 후보 9개를 모두 넣어 보면 어떨까? 정수 계산에서는 결과가 정수인지로 정답을 골랐다. 나머지 연산에서는 $\mathbf{A}^{-1}$을 곱하면 언제나 0부터 40 사이의 정수가 나오므로 이 기준을 사용할 수 없다. 대신 결과가 비밀의 범위($-2$부터 $+2$) 안에 있는지를 본다. 아래 표에서는 21부터 40까지의 값을 41을 뺀 음수로 바꾸어 표시하였다. 예를 들어 34는 $-7$이다.</p><div class=table-wrapper><table><thead><tr><th>오차 후보 $\mathbf{x}$</th><th>$\mathbf{t}-\mathbf{x}$</th><th>$\mathbf{A}^{-1}(\mathbf{t}-\mathbf{x})$</th><th style=text-align:center>비밀의 범위 안인가?</th></tr></thead><tbody><tr><td>$(-1,-1)$</td><td>$(3,7)$</td><td>$(18,10)$</td><td style=text-align:center></td></tr><tr><td>$(-1,0)$</td><td>$(3,6)$</td><td>$(-19,-19)$</td><td style=text-align:center></td></tr><tr><td>$(-1,1)$</td><td>$(3,5)$</td><td>$(-15,-7)$</td><td style=text-align:center></td></tr><tr><td>$(0,-1)$</td><td>$(2,7)$</td><td>$(-11,6)$</td><td style=text-align:center></td></tr><tr><td>$(0,0)$</td><td>$(2,6)$</td><td>$(-7,18)$</td><td style=text-align:center></td></tr><tr><td>$(0,1)$</td><td>$(2,5)$</td><td>$(-3,-11)$</td><td style=text-align:center></td></tr><tr><td>$(1,-1)$</td><td>$(1,7)$</td><td>$(1,2)$</td><td style=text-align:center>O</td></tr><tr><td>$(1,0)$</td><td>$(1,6)$</td><td>$(5,14)$</td><td style=text-align:center></td></tr><tr><td>$(1,1)$</td><td>$(1,5)$</td><td>$(9,-15)$</td><td style=text-align:center></td></tr></tbody></table></div><p>이 예에서도 정답은 하나뿐이지만, 정답을 구별하는 기준은 비밀이 작은 수라는 조건이다. 16편에서 비밀이 작아야 했던 이유는 Alice가 비트를 바르게 읽기 위해서였다. 나머지 연산을 사용하면 비밀이 작다는 것이 정답을 정하는 조건도 된다. 768차원에서 이렇게 모든 후보를 넣어 보는 계산량은 16편에서 본 것처럼 감당할 수 없을 만큼 크다. 실제 LWE의 안전성은 이처럼 정답을 찾는 계산이 어렵다는 데 있다.</p><p>이제 16편의 LWE 정의에 나머지 연산을 더하여 완성할 수 있다.</p><p><strong>LWE(Learning With Errors)는 공개된 행렬 $\mathbf{A}$와 $\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e} \bmod q$만 보고 비밀 $\mathbf{s}$를 찾는 문제이다.</strong> ML-KEM에서는 비밀 $\mathbf{s}$도 작은 수에서 고른다.</p><h3 id=q--3329 class=headerLink><a href=#q--3329 class=header-mark></a>q = 3329</h3><p>ML-KEM은 $q=3329$를 사용한다. 3329는 소수이고 12비트에 들어간다. 또한 $3328=256\times13$이므로, 뒤에서 설명할 다항식 곱셈을 빠르게 하는 방법(NTT)을 사용할 수 있다.</p><h2 id=다항식으로-큰-행렬-줄이기 class=headerLink><a href=#%eb%8b%a4%ed%95%ad%ec%8b%9d%ec%9c%bc%eb%a1%9c-%ed%81%b0-%ed%96%89%eb%a0%ac-%ec%a4%84%ec%9d%b4%ea%b8%b0 class=header-mark></a>다항식으로 큰 행렬 줄이기</h2><h3 id=16편의-기저를-다항식으로-쓰기 class=headerLink><a href=#16%ed%8e%b8%ec%9d%98-%ea%b8%b0%ec%a0%80%eb%a5%bc-%eb%8b%a4%ed%95%ad%ec%8b%9d%ec%9c%bc%eb%a1%9c-%ec%93%b0%ea%b8%b0 class=header-mark></a>16편의 기저를 다항식으로 쓰기</h3><p>16편에서 $\mathbf{b}_2=(-1,3)$은 $\mathbf{b}_1=(3,1)$을 90도 돌린 벡터였다. 이 관계를 다항식으로 표현해 보자. 여기서 $X$는 값을 대입하는 변수가 아니라 계수의 자리를 구분하는 기호이다. 벡터 $(a_0,a_1)$을 다항식 $a_0+a_1X$로 쓰고 $X^2=-1$이라는 규칙을 정하면, 90도 회전은 $X$를 곱하는 것과 같다.</p>$$
+\begin{aligned}
+X\cdot(3+X)&=3X+X^2 &&\quad \mathbf{b}_1=(3,1)\text{을 다항식으로 쓴 것에 }X\text{를 곱한다}\\[6pt]
+&=-1+3X &&\quad X^2=-1\\[6pt]
+&\rightarrow(-1,3)=\mathbf{b}_2 &&\quad \text{계수를 벡터로 다시 읽는다}
+\end{aligned}
+$$<p>그러면 격자점 $\mathbf{A}\mathbf{s}=s_1\mathbf{b}_1+s_2\mathbf{b}_2$를 다항식 곱셈 하나로 쓸 수 있다.</p>$$
+\begin{aligned}
+s_1\mathbf{b}_1+s_2\mathbf{b}_2&\rightarrow s_1(3+X)+s_2X(3+X) &&\quad \mathbf{b}_2\text{는 }\mathbf{b}_1\text{에 }X\text{를 곱한 것}\\[6pt]
+&=(s_1+s_2X)(3+X) &&\quad \text{공통인 }(3+X)\text{로 묶는다}
+\end{aligned}
+$$<p>$\mathbf{s}=(1,2)$를 넣어 보면 16편의 격자점 $\mathbf{p}=(1,7)$이 나온다.</p>$$
+\begin{aligned}
+(1+2X)(3+X)&=3+X+6X+2X^2=3+7X+2X^2 &&\quad \text{전개}\\[6pt]
+&=3+7X-2=1+7X &&\quad X^2=-1\\[6pt]
+&\rightarrow(1,7)=\mathbf{p} &&\quad \text{16편의 격자점}
+\end{aligned}
+$$<p>숫자 4개로 이루어진 행렬 $\mathbf{A}$를 다항식 $3+X$의 숫자 2개로 표현한 것이다.</p><p>이 격자의 점에 $X$를 곱한 점, 즉 90도 돌린 점도 같은 격자의 점이다. $X$를 곱하면 $\mathbf{b}_1$은 $\mathbf{b}_2$가 되고 $\mathbf{b}_2$는 $-\mathbf{b}_1$이 되기 때문이다. 다항식 곱셈으로 만든 격자는 이처럼 다항식을 곱해도 격자 안에 머무는 구조를 갖는다.</p><p>$X^2=-1$은 다항식을 $X^2+1$로 나눈 나머지만 남긴다는 규칙과 같다. ML-KEM은 숫자에 대한 나머지 연산(mod 3329)과 함께 다항식에 대한 나머지 연산도 사용한다.</p><h3 id=4차원으로-늘려-보기 class=headerLink><a href=#4%ec%b0%a8%ec%9b%90%ec%9c%bc%eb%a1%9c-%eb%8a%98%eb%a0%a4-%eb%b3%b4%ea%b8%b0 class=header-mark></a>4차원으로 늘려 보기</h3><p>$X^4=-1$로 정하면 계수 4개의 다항식을 사용할 수 있다. $X$를 곱하면 계수가 한 칸씩 옆으로 이동하고, 맨 끝의 계수는 부호가 바뀌어 맨 앞으로 온다.</p><figure><img src=/posts/tls-cryptography-17-ml-kem/poly-shift.svg alt="계수 (1,2,3,4)에 X를 곱하면 (-4,1,2,3)이 된다. 각 계수가 한 칸씩 이동하고 마지막 계수는 부호가 바뀌어 맨 앞으로 온다."><figcaption><p>X를 곱하면 계수가 한 칸씩 이동한다</p></figcaption></figure><p>다항식 $a=1+2X+3X^2+4X^3$에 $s=s_0+s_1X+s_2X^2+s_3X^3$을 곱하는 것은 $a$, $Xa$, $X^2a$, $X^3a$를 열로 갖는 행렬에 계수 벡터 $(s_0,s_1,s_2,s_3)$를 곱하는 것과 같다. 다항식의 계수는 상수항부터 0번으로 번호를 매긴다.</p>$$
+a\cdot s=s_0a+s_1Xa+s_2X^2a+s_3X^3a=
+\begin{pmatrix}1&-4&-3&-2\\2&1&-4&-3\\3&2&1&-4\\4&3&2&1\end{pmatrix}
+\begin{pmatrix}s_0\\s_1\\s_2\\s_3\end{pmatrix}
+$$<p>숫자 16개로 이루어진 4×4 행렬이 다항식의 계수 4개로 정해진다. 16편의 2차원 예는 이 규칙에서 계수가 2개인 경우이다.</p><h3 id=ml-kem-768의-행렬 class=headerLink><a href=#ml-kem-768%ec%9d%98-%ed%96%89%eb%a0%ac class=header-mark></a>ML-KEM-768의 행렬</h3><p>ML-KEM은 계수 256개의 다항식과 $X^{256}=-1$ 규칙을 사용한다. 다항식 하나가 256×256 행렬 블록 하나에 해당한다. ML-KEM-768은 다항식 3개를 묶어 벡터를 만들고, 다항식 9개로 이루어진 3×3 다항식 행렬을 사용한다.</p><p>이제부터는 다항식 하나를 숫자 하나처럼 다룬다. 기호도 FIPS 203과 같이 다항식 하나는 보통 글자로, 다항식을 묶은 벡터와 행렬은 굵은 글자로 쓴다.</p><div class=table-wrapper><table><thead><tr><th>종류</th><th>표기</th><th>이 글의 예</th></tr></thead><tbody><tr><td>숫자, 다항식 하나</td><td>기울인 보통 글자</td><td>$q$, $v$, $e_2$, $\mu$</td></tr><tr><td>다항식 3개의 벡터</td><td>굵은 소문자</td><td>$\mathbf{s}$, $\mathbf{e}$, $\mathbf{t}$, $\mathbf{y}$, $\mathbf{e}_1$, $\mathbf{u}$</td></tr><tr><td>3×3 다항식 행렬</td><td>굵은 대문자</td><td>$\mathbf{A}$, $\hat{\mathbf{A}}$</td></tr></tbody></table></div><figure><img src=/posts/tls-cryptography-17-ml-kem/ml-kem-768-layout.svg alt="768×768 행렬을 256×256 블록 9개로 나눈 그림과, 같은 계산을 다항식 3×3 행렬로 표현한 그림"><figcaption><p>ML-KEM-768의 행렬: 256×256 블록 9개가 각각 다항식 하나로 정해진다</p></figcaption></figure><div class=table-wrapper><table><thead><tr><th></th><th style=text-align:right>정수 행렬로 펼친 경우</th><th style=text-align:right>다항식으로 표현한 경우</th></tr></thead><tbody><tr><td>행렬 $\mathbf{A}$</td><td style=text-align:right>$768\times768=589{,}824$개</td><td style=text-align:right>다항식 9개, $9\times256=2{,}304$개</td></tr><tr><td>비밀 $\mathbf{s}$, 오차 $\mathbf{e}$, 공개값 $\mathbf{t}$</td><td style=text-align:right>각각 768개</td><td style=text-align:right>각각 다항식 3개, $3\times256=768$개</td></tr></tbody></table></div><p>16편에서 정의한 Module-Lattice가 이 구조이다.</p><p><strong>Module-Lattice는 행렬의 칸에 정수 대신 다항식을 넣어 만든 격자로, 다항식 하나가 256×256 행렬 블록 하나를 대신한다.</strong></p><p>이 격자 위에서 정의한 LWE를 Module-LWE라고 한다.</p><p><strong>Module-LWE는 다항식 행렬 $\mathbf{A}$와 $\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e}$만 보고 계수가 작은 다항식 벡터 $\mathbf{s}$를 찾는 문제이다.</strong> 계수는 mod 3329, 다항식은 mod $X^{256}+1$로 계산한다. ML-KEM은 이 문제의 어려움을 기반으로 한다. ML-DSA는 이와 함께 관련된 다른 모듈 격자 문제(Module-SIS 계열)도 이용한다.</p><p>이름이 비슷하지만 Module과 모듈러 연산은 다른 개념이다.</p><div class=table-wrapper><table><thead><tr><th>용어</th><th>뜻</th><th>ML-KEM에서</th></tr></thead><tbody><tr><td>Module</td><td>다항식을 원소로 갖는 벡터와 행렬의 구조</td><td>다항식 3개의 벡터, 3×3 다항식 행렬</td></tr><tr><td>모듈러 연산(mod)</td><td>나눈 나머지만 남기는 계산</td><td>계수는 mod 3329, 다항식은 mod $X^{256}+1$</td></tr></tbody></table></div><h3 id=ntt-빠른-다항식-곱셈 class=headerLink><a href=#ntt-%eb%b9%a0%eb%a5%b8-%eb%8b%a4%ed%95%ad%ec%8b%9d-%ea%b3%b1%ec%85%88 class=header-mark></a>NTT: 빠른 다항식 곱셈</h3><p>계수 256개의 다항식 두 개를 그대로 곱하면 계수끼리의 곱셈이 $256\times256=65{,}536$번 필요하다. ML-KEM은 NTT(Number Theoretic Transform)라는 변환을 사용한다. FFT와 비슷한 방법으로 두 다항식을 변환하면, 다항식 곱셈이 계수 2개씩 짝지은 128개의 짧은 곱셈으로 바뀌어 계산량이 크게 줄어든다.</p><p>이 변환에는 256번 곱해야 처음으로 1이 되는 수가 필요하다. mod 3329에서는 17이 이 조건을 만족한다($17^{128}\equiv-1$, $17^{256}\equiv1$). FIPS 203은 행렬 $\mathbf{A}$를 처음부터 NTT로 변환된 형태 $\hat{\mathbf{A}}$로 만들고, 공개키의 $\mathbf{t}$와 개인키의 $\mathbf{s}$도 변환된 형태 $\hat{\mathbf{t}}$, $\hat{\mathbf{s}}$로 저장한다. 이 글의 $\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e}$ 같은 식은 이해를 위해 변환 전의 형태로 쓴다.</p><h2 id=짧은-시드로-행렬과-비밀-만들기 class=headerLink><a href=#%ec%a7%a7%ec%9d%80-%ec%8b%9c%eb%93%9c%eb%a1%9c-%ed%96%89%eb%a0%ac%ea%b3%bc-%eb%b9%84%eb%b0%80-%eb%a7%8c%eb%93%a4%ea%b8%b0 class=header-mark></a>짧은 시드로 행렬과 비밀 만들기</h2><h3 id=시드로-보내는-공개-행렬 class=headerLink><a href=#%ec%8b%9c%eb%93%9c%eb%a1%9c-%eb%b3%b4%eb%82%b4%eb%8a%94-%ea%b3%b5%ea%b0%9c-%ed%96%89%eb%a0%ac class=header-mark></a>시드로 보내는 공개 행렬</h3><p>ML-KEM-768의 $\hat{\mathbf{A}}$를 그대로 보낼 때의 크기는 다음과 같다.</p>$$
+2{,}304\text{개}\times12\text{비트}\div8=3{,}456\text{바이트}\qquad \text{계수 수}\times\text{계수당 비트}
+$$<p>공개키에는 행렬 대신 32바이트 시드 $\rho$를 넣는다. 양쪽은 시드 $\rho$에 각 칸의 위치를 나타내는 두 바이트(열 번호, 행 번호)를 붙여 SHAKE128에 넣고, 칸마다 다른 출력을 얻어 같은 $\hat{\mathbf{A}}$를 만든다. SHAKE128은 입력에 따라 원하는 길이의 출력을 만드는 해시 함수이며, 그 출력에서 12비트씩 읽어 3329보다 작은 값만 계수로 사용한다.</p><h3 id=작은-수로-만드는-비밀과-오차 class=headerLink><a href=#%ec%9e%91%ec%9d%80-%ec%88%98%eb%a1%9c-%eb%a7%8c%eb%93%9c%eb%8a%94-%eb%b9%84%eb%b0%80%ea%b3%bc-%ec%98%a4%ec%b0%a8 class=header-mark></a>작은 수로 만드는 비밀과 오차</h3><p>비밀 $\mathbf{s}$와 오차 $\mathbf{e}$는 다른 시드 $\sigma$에서 만든다. $\sigma$에 다항식마다 다른 번호를 붙여 SHAKE256에 넣으므로, 시드 하나에서 서로 다른 다항식 6개를 얻는다. ML-KEM-768에서는 SHAKE256의 출력에서 4비트 $b_0$, $b_1$, $b_2$, $b_3$를 읽어 계수 하나를 만든다.</p>$$
+\begin{aligned}
+x&=(b_0+b_1)-(b_2+b_3) &&\quad b_i\text{는 0 또는 1}\\[6pt]
+&\in\{-2,-1,0,+1,+2\} &&\quad \text{예: 비트 }1,1,0,0\text{이면 }2,\ 1,0,0,1\text{이면 }0
+\end{aligned}
+$$<p>이 방법을 CBD(Centered Binomial Distribution)라고 하며, 각 값이 나올 확률은 다음과 같다.</p><div class=table-wrapper><table><thead><tr><th>값</th><th style=text-align:right>$-2$</th><th style=text-align:right>$-1$</th><th style=text-align:right>$0$</th><th style=text-align:right>$+1$</th><th style=text-align:right>$+2$</th></tr></thead><tbody><tr><td>확률</td><td style=text-align:right>1/16</td><td style=text-align:right>4/16</td><td style=text-align:right>6/16</td><td style=text-align:right>4/16</td><td style=text-align:right>1/16</td></tr></tbody></table></div><p>0 근처의 작은 값이 자주 나온다. 16편에서 비밀과 오차를 작은 수에서 고른 것을 실제로는 이렇게 한다.</p><h3 id=키-생성-과정 class=headerLink><a href=#%ed%82%a4-%ec%83%9d%ec%84%b1-%ea%b3%bc%ec%a0%95 class=header-mark></a>키 생성 과정</h3><p>키 생성에 사용하는 난수는 32바이트 $d$와 $z$ 두 개뿐이다. $d$ 뒤에 다항식 벡터의 길이 $k$(ML-KEM-768에서는 3)를 1바이트로 붙여 SHA3-512 해시 함수 $G$에 넣고, 64바이트 결과를 32바이트씩 나누어 $\rho$와 $\sigma$로 사용한다. 식으로는 $(\rho,\sigma)=G(d \Vert k)$로 쓰며, $\Vert$는 바이트열을 이어 붙인다는 뜻이다. 나머지 값은 모두 이 두 시드에서 계산한다. $z$는 키 생성 계산에 사용하지 않고 개인키에 그대로 보관하며, 뒤에서 설명할 역캡슐화 실패 처리에 사용한다.</p><pre class=mermaid>
+flowchart LR
+    D["d ‖ k<br>32바이트 난수, 1바이트"] --> G["G = SHA3-512"]
+    G --> R["ρ (32바이트)"]
+    G --> S["σ (32바이트)"]
+    R --> A["Â: 3×3 다항식 행렬<br>SHAKE128로 생성"]
+    S --> SE["s, e: 다항식 3개씩<br>계수 -2 ~ +2 (CBD)"]
+    A --> T["t = As + e"]
+    SE --> T
+    T --> EK["공개키 ek<br>NTT(t) ‖ ρ"]
+    R --> EK
+    Z["z<br>32바이트 난수"] --> DK["개인키 dk에 보관"]
+
+</pre><p>이 글의 실습에서 사용한 OpenSSL 3.5는 기본 설정에서 개인키 파일에 $d$와 $z$를 합친 64바이트를 seed로 함께 저장한다. 이 64바이트만 있으면 같은 키 쌍을 다시 만들 수 있으므로 seed도 개인키와 같이 보호해야 한다.</p><h2 id=실제로-주고받는-데이터와-절차 class=headerLink><a href=#%ec%8b%a4%ec%a0%9c%eb%a1%9c-%ec%a3%bc%ea%b3%a0%eb%b0%9b%eb%8a%94-%eb%8d%b0%ec%9d%b4%ed%84%b0%ec%99%80-%ec%a0%88%ec%b0%a8 class=header-mark></a>실제로 주고받는 데이터와 절차</h2><h3 id=키-생성-공개키와-개인키 class=headerLink><a href=#%ed%82%a4-%ec%83%9d%ec%84%b1-%ea%b3%b5%ea%b0%9c%ed%82%a4%ec%99%80-%ea%b0%9c%ec%9d%b8%ed%82%a4 class=header-mark></a>키 생성: 공개키와 개인키</h3><p>FIPS 203에서는 공개키를 캡슐화 키(encapsulation key, $ek$), 개인키를 역캡슐화 키(decapsulation key, $dk$)라고 부른다.</p><div class=table-wrapper><table><thead><tr><th>데이터</th><th>구성</th><th style=text-align:right>ML-KEM-768 크기</th></tr></thead><tbody><tr><td>공개키 $ek$</td><td>$\hat{\mathbf{t}}$ (다항식 3개, 계수당 12비트) $\Vert$ $\rho$</td><td style=text-align:right>$1{,}152+32=1{,}184$바이트</td></tr><tr><td>개인키 $dk$</td><td>$\hat{\mathbf{s}}$ (계수당 12비트) $\Vert$ $ek$ $\Vert$ $H(ek)$ $\Vert$ $z$</td><td style=text-align:right>$1{,}152+1{,}184+32+32=2{,}400$바이트</td></tr></tbody></table></div><p>$\hat{\mathbf{t}}$와 $\hat{\mathbf{s}}$는 NTT로 변환된 형태의 $\mathbf{t}$와 $\mathbf{s}$이며, 계수를 12비트씩 바이트열로 인코딩하여 이어 붙인다. $H$는 SHA3-256이다. 개인키에 공개키와 그 해시가 함께 들어 있는 것은 역캡슐화에서 Bob과 같은 계산을 다시 하는 데 필요하기 때문이다.</p><h3 id=캡슐화-bob class=headerLink><a href=#%ec%ba%a1%ec%8a%90%ed%99%94-bob class=header-mark></a>캡슐화: Bob</h3><p>16편에서 Bob은 비트 하나를 보냈다. 실제 ML-KEM에서 Bob은 32바이트(256비트) 난수 $m$을 만들고, $m$을 암호화한 캡슐만 보낸다. $m$의 비트는 다항식 $v$의 계수 256개에 하나씩 표시한다.</p><ol><li>32바이트 난수 $m$을 만든다.</li><li>$(K, r)=G(m \Vert H(ek))$를 계산한다. 앞의 32바이트 $K$가 공유 비밀이고, 뒤의 32바이트 $r$은 암호화에 사용할 시드이다.</li><li>$\rho$로 $\hat{\mathbf{A}}$를 다시 만들고, $r$에 다항식마다 다른 번호를 붙여 작은 계수의 $\mathbf{y}$, $\mathbf{e}_1$, $e_2$를 만든다.</li><li>$\mathbf{u}=\mathbf{A}^{\mathsf T}\mathbf{y}+\mathbf{e}_1$, $v=\mathbf{t}^{\mathsf T}\mathbf{y}+e_2+\mu$를 계산한다. $\mu$는 $m$의 비트가 0이면 0, 1이면 1665를 계수로 갖는 다항식이다.</li><li>$\mathbf{u}$와 $v$를 압축하여 캡슐 $c$를 만든다.</li></ol><p>4단계의 $\mathbf{A}^{\mathsf T}$는 3×3 다항식 행렬의 행과 열을 바꾼 것이며, 각 칸에 들어 있는 다항식의 계수 순서는 바꾸지 않는다. $\mathbf{t}^{\mathsf T}\mathbf{y}$는 $\mathbf{t}$와 $\mathbf{y}$에서 같은 자리의 다항식끼리 곱하여 더한 다항식 하나이다. 16편의 내적과 같은 계산을 숫자 대신 다항식으로 하는 것이다.</p><p>16편의 예와 비교하면 다음과 같다.</p><div class=table-wrapper><table><thead><tr><th>16편의 예</th><th>ML-KEM-768</th></tr></thead><tbody><tr><td>Bob의 비밀 $\mathbf{r}=(2,1)$</td><td>$\mathbf{y}$: 다항식 3개, 계수 $-2$부터 $+2$</td></tr><tr><td>오차 $\mathbf{e}_1$, $e_2$</td><td>$\mathbf{e}_1$: 다항식 3개, $e_2$: 다항식 1개</td></tr><tr><td>비트 $m$ 하나, $20m$</td><td>256비트 $m$, 계수가 0 또는 1665인 $\mu$</td></tr><tr><td>$\mathbf{u}$, $v$</td><td>$\mathbf{u}$: 다항식 3개, $v$: 다항식 1개</td></tr><tr><td>0과 20 중 가까운 값</td><td>각 계수마다 0과 1665 중 가까운 값</td></tr></tbody></table></div><p>FIPS 203은 Bob의 비밀 벡터를 $\mathbf{r}$ 대신 $\mathbf{y}$로 표기하고, 보통 글자 $r$은 $\mathbf{y}$를 만드는 32바이트 시드를 가리킨다.</p><h3 id=압축 class=headerLink><a href=#%ec%95%95%ec%b6%95 class=header-mark></a>압축</h3><p>$\mathbf{u}$와 $v$의 계수는 0부터 3328 사이의 12비트 값이다. ML-KEM-768은 $\mathbf{u}$의 계수를 10비트로, $v$의 계수를 4비트로 반올림하여 보낸다. Alice가 압축을 풀어 0부터 3328 사이의 값으로 되돌리면 원래 값과 조금 차이가 난다. 차이는 앞에서 본 원 위의 거리로 재며, 최대 차이는 한 단계 크기의 절반을 정수로 반올림한 값이다.</p><div class=table-wrapper><table><thead><tr><th></th><th style=text-align:right>압축 비트 수</th><th style=text-align:right>단계 수</th><th style=text-align:right>한 단계 크기</th><th style=text-align:right>최대 차이</th></tr></thead><tbody><tr><td>$\mathbf{u}$의 계수</td><td style=text-align:right>10</td><td style=text-align:right>$2^{10}=1{,}024$</td><td style=text-align:right>$3329/1024\approx3.25$</td><td style=text-align:right>2</td></tr><tr><td>$v$의 계수</td><td style=text-align:right>4</td><td style=text-align:right>$2^4=16$</td><td style=text-align:right>$3329/16\approx208$</td><td style=text-align:right>104</td></tr></tbody></table></div><p>Alice는 결과가 0과 1665 중 어디에 가까운지만 보면 되므로, 기준값에서 경계까지 약 832($\approx q/4$)만큼의 여유가 있다. 압축으로 생긴 차이는 Bob이 더한 오차와 같은 역할을 한다. $\mathbf{u}$의 차이는 Alice가 $\mathbf{s}$와 곱하는 계산을 거쳐 최종 결과에 더해진다. 모든 오차를 더한 값이 이 여유를 넘지 않을 확률이 매우 높도록 파라미터를 정하였기 때문에 $v$는 계수당 4비트만 보내도 된다.</p><p>어느 한 계수에서라도 남은 오차가 이 여유를 넘으면 그 비트를 잘못 읽어 Alice가 다른 $m$을 복원하게 된다. FIPS 203은 정상적으로 만든 캡슐에서 ML-KEM-768의 두 공유 비밀이 서로 달라질 확률을 $2^{-164.8}$로 추정한다(<a href=https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.203.pdf target=_blank rel="noopener noreferrer">FIPS 203</a> Table 1).</p><h3 id=역캡슐화-alice class=headerLink><a href=#%ec%97%ad%ec%ba%a1%ec%8a%90%ed%99%94-alice class=header-mark></a>역캡슐화: Alice</h3><ol><li>받은 캡슐을 $\mathbf{u}$와 $v$로 나누어 압축을 풀고, $w=v-\mathbf{s}^{\mathsf T}\mathbf{u}$를 계산한다. 각 계수가 0과 1665 중 어디에 가까운지로 $m^{\prime}$을 복원한다.</li><li>$(K^{\prime}, r^{\prime})=G(m^{\prime} \Vert H(ek))$를 계산한다.</li><li>$m^{\prime}$과 $r^{\prime}$으로 Bob과 같은 암호화를 다시 하여 캡슐 $c^{\prime}$을 만든다.</li><li>$c^{\prime}$이 받은 캡슐 $c$와 같으면 $K^{\prime}$을 공유 비밀로 사용한다. 다르면 $z$와 $c$로 만든 다른 값 $J(z \Vert c)$를 반환한다. $J$는 SHAKE256으로 32바이트를 만드는 함수이다.</li></ol><p>3과 4단계는 조작된 캡슐에 대한 Alice의 반응으로 개인키 정보가 새어 나가는 것을 막기 위한 것이다. 공격자가 일부러 오차를 조절한 캡슐을 보내고 Alice의 반응을 관찰하면 개인키 $\mathbf{s}$에 관한 정보를 얻을 수 있다. Bob이 사용한 $\mathbf{y}$, $\mathbf{e}_1$, $e_2$는 모두 $m$과 $ek$에서 정해지므로, Alice는 복원한 $m^{\prime}$으로 같은 캡슐을 다시 만들어 받은 캡슐과 비교할 수 있다. 정상적으로 만든 캡슐에서 $m$을 바르게 복원했다면 같은 캡슐이 나온다.</p><p>비교 결과가 다르면 Alice는 실패를 따로 알리지 않고 $J(z \Vert c)$로 만든 32바이트 값을 반환한다. 이것을 implicit rejection이라고 한다. 반환값만으로는 비교의 성공 여부가 드러나지 않으며, 이 경우 Alice와 상대방의 공유 비밀이 서로 달라진다. 캡슐 길이 같은 형식 검사는 이와 별도로 하며, 이 비교가 상대방이 누구인지 인증해 주는 것은 아니다.</p><h3 id=전체-절차 class=headerLink><a href=#%ec%a0%84%ec%b2%b4-%ec%a0%88%ec%b0%a8 class=header-mark></a>전체 절차</h3><pre class=mermaid>
+sequenceDiagram
+    participant A as Alice
+    participant B as Bob
+    Note over A: KeyGen<br>G(d ‖ k) → ρ, σ → Â, s, e<br>t = As + e, z는 dk에 보관
+    A->>B: 공개키 ek = NTT(t) ‖ ρ (1,184바이트)
+    Note over B: Encaps<br>m: 32바이트 난수<br>(K, r) = G(m ‖ H(ek))<br>u = Aᵀy + e1, v = tᵀy + e2 + μ<br>u, v를 압축하여 캡슐 c
+    B->>A: 캡슐 c (1,088바이트)
+    Note over A: Decaps<br>w = v - sᵀu 에서 m' 복원<br>(K', r') = G(m' ‖ H(ek))<br>다시 암호화하여 c와 비교
+    Note over A,B: 정상 수행 시 같은 공유 비밀 K (32바이트)<br>K 자체는 전송하지 않음
+
+</pre><p>캡슐을 만드는 과정을 캡슐화(Encapsulation), 개인키로 캡슐에서 공유 비밀을 구하는 과정을 역캡슐화(Decapsulation)라고 한다. 캡슐 안에는 공유 비밀 $K$가 직접 들어 있지 않고, 같은 $K$를 계산할 수 있는 $m$을 암호화한 값이 들어 있다. 이것이 KEM(Key Encapsulation Mechanism)이다.</p><div class=table-wrapper><table><thead><tr><th>값</th><th>만드는 쪽</th><th>상대에게 보내는가?</th></tr></thead><tbody><tr><td>공개키 $ek$</td><td>Alice</td><td>Bob에게 보낸다</td></tr><tr><td>개인키 $dk$</td><td>Alice</td><td>보내지 않는다</td></tr><tr><td>캡슐 $c$</td><td>Bob</td><td>Alice에게 보낸다</td></tr><tr><td>공유 비밀 $K$</td><td>Alice와 Bob이 각각 계산</td><td>보내지 않는다</td></tr></tbody></table></div><p><a href=https://blog.humminglab.io/posts/tls-cryptography-12-ecc2/ rel>ECDH</a>에서는 Alice와 Bob이 각자 키 쌍을 만들어 서로 공개키를 보냈다. ML-KEM에서는 한쪽이 공개키를 보내고 다른 쪽이 캡슐을 돌려주는 것으로 같은 목적을 달성한다.</p><p>ML-KEM 내부의 암호화 부분(FIPS 203의 K-PKE)은 ML-KEM 안에서만 사용하도록 정의된 것이며, 범용 공개키 암호로 따로 사용하지 않는다. ML-KEM은 상대방이 누구인지 확인하는 인증 기능을 제공하지 않으므로, TLS에서는 인증서와 서명으로 인증을 별도로 처리한다.</p><h3 id=파라미터와-데이터-크기 class=headerLink><a href=#%ed%8c%8c%eb%9d%bc%eb%af%b8%ed%84%b0%ec%99%80-%eb%8d%b0%ec%9d%b4%ed%84%b0-%ed%81%ac%ea%b8%b0 class=header-mark></a>파라미터와 데이터 크기</h3><p>FIPS 203은 다항식 벡터의 길이 $k$에 따라 세 가지 파라미터를 정의한다.</p><div class=table-wrapper><table><thead><tr><th>파라미터</th><th style=text-align:right>$k$</th><th style=text-align:right>보안 범주</th><th style=text-align:right>비밀 계수 범위</th><th style=text-align:right>압축 비트 ($\mathbf{u}$, $v$)</th><th style=text-align:right>공개키</th><th style=text-align:right>개인키</th><th style=text-align:right>캡슐</th><th style=text-align:right>공유 비밀</th></tr></thead><tbody><tr><td>ML-KEM-512</td><td style=text-align:right>2</td><td style=text-align:right>1</td><td style=text-align:right>$-3$부터 $+3$</td><td style=text-align:right>10, 4</td><td style=text-align:right>800 B</td><td style=text-align:right>1,632 B</td><td style=text-align:right>768 B</td><td style=text-align:right>32 B</td></tr><tr><td>ML-KEM-768</td><td style=text-align:right>3</td><td style=text-align:right>3</td><td style=text-align:right>$-2$부터 $+2$</td><td style=text-align:right>10, 4</td><td style=text-align:right>1,184 B</td><td style=text-align:right>2,400 B</td><td style=text-align:right>1,088 B</td><td style=text-align:right>32 B</td></tr><tr><td>ML-KEM-1024</td><td style=text-align:right>4</td><td style=text-align:right>5</td><td style=text-align:right>$-2$부터 $+2$</td><td style=text-align:right>11, 5</td><td style=text-align:right>1,568 B</td><td style=text-align:right>3,168 B</td><td style=text-align:right>1,568 B</td><td style=text-align:right>32 B</td></tr></tbody></table></div><p>이름의 512, 768, 1024는 $k\times256$, 즉 비밀 벡터를 정수로 펼쳤을 때의 차원이다. RSA의 키 길이와는 다른 의미의 숫자이다. 보안 범주 1, 3, 5는 NIST가 AES-128, AES-192, AES-256의 키를 찾는 데 드는 계산량을 기준으로 정한 범주이며, 각 파라미터의 범주는 알려진 공격 방법에 근거한 평가이다. ML-KEM-512의 비밀 계수 범위는 $\mathbf{y}$와 $\mathbf{s}$, $\mathbf{e}$에 적용되며, $\mathbf{e}_1$, $e_2$는 세 파라미터 모두 $-2$부터 $+2$이다.</p><p>ML-KEM-768의 크기는 다음과 같이 계산된다.</p><div class=table-wrapper><table><thead><tr><th>데이터</th><th>계산</th><th style=text-align:right>크기</th></tr></thead><tbody><tr><td>공개키</td><td>$\hat{\mathbf{t}}$: $3\times256\times12\div8=1{,}152$, $\rho$: 32</td><td style=text-align:right>1,184 B</td></tr><tr><td>캡슐</td><td>$\mathbf{u}$: $3\times256\times10\div8=960$, $v$: $256\times4\div8=128$</td><td style=text-align:right>1,088 B</td></tr><tr><td>개인키</td><td>$\hat{\mathbf{s}}$: 1,152, $ek$: 1,184, $H(ek)$: 32, $z$: 32</td><td style=text-align:right>2,400 B</td></tr></tbody></table></div><p>TLS에서 전송량을 볼 때는 32바이트 공유 비밀이 아니라 공개키와 캡슐의 크기를 보아야 한다. 이 두 값이 다음 글에서 TLS 핸드셰이크 메시지에 들어간다.</p><h2 id=openssl로-동작-확인 class=headerLink><a href=#openssl%eb%a1%9c-%eb%8f%99%ec%9e%91-%ed%99%95%ec%9d%b8 class=header-mark></a>OpenSSL로 동작 확인</h2><p><a href=https://blog.humminglab.io/posts/tls-cryptography-12-ecc2/#openssl-로-동작-확인 rel>12편 ECDH 실습</a>에서처럼 Alice와 Bob이 얻은 공유 비밀 파일 두 개를 비교해 본다. 실험에는 OpenSSL 3.5.9를 사용하였다. ML-KEM은 OpenSSL 3.5부터 지원하므로, 아래의 <code>OPENSSL</code>에는 3.5 이상의 OpenSSL 실행 파일을 지정한다.</p><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">sh</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-1 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl><span class=nv>OPENSSL</span><span class=o>=</span>openssl
+</span></span><span class=line><span class=cl><span class=s2>&#34;</span><span class=nv>$OPENSSL</span><span class=s2>&#34;</span> version
+</span></span><span class=line><span class=cl><span class=nb>umask</span> <span class=m>077</span>
+</span></span><span class=line><span class=cl><span class=nb>cd</span> <span class=s2>&#34;</span><span class=k>$(</span>mktemp -d<span class=k>)</span><span class=s2>&#34;</span></span></span></code></pre></div><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">text</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-2 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl>OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)</span></span></code></pre></div><h3 id=alice의-개인키와-공개키-생성 class=headerLink><a href=#alice%ec%9d%98-%ea%b0%9c%ec%9d%b8%ed%82%a4%ec%99%80-%ea%b3%b5%ea%b0%9c%ed%82%a4-%ec%83%9d%ec%84%b1 class=header-mark></a>Alice의 개인키와 공개키 생성</h3><p>Alice가 ML-KEM-768 개인키를 생성하고 공개키를 꺼낸다.</p><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">sh</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-3 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl><span class=s2>&#34;</span><span class=nv>$OPENSSL</span><span class=s2>&#34;</span> genpkey -algorithm ML-KEM-768 -out alice.key
+</span></span><span class=line><span class=cl><span class=s2>&#34;</span><span class=nv>$OPENSSL</span><span class=s2>&#34;</span> pkey -in alice.key -pubout -out alice.pub</span></span></code></pre></div><p>개인키 파일에 어떤 값이 들어 있는지 <code>-text</code>로 출력하여 항목별 바이트 수를 세어 본다.</p><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">sh</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-4 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl><span class=s2>&#34;</span><span class=nv>$OPENSSL</span><span class=s2>&#34;</span> pkey -in alice.key -text -noout <span class=p>|</span>
+</span></span><span class=line><span class=cl>  awk <span class=s1>&#39;/^[a-z]+:$/ {if (name) print name, n; name = $1; n = 0; next}
+</span></span></span><span class=line><span class=cl><span class=s1>       /^ +[0-9a-f]/ {gsub(/[ :]/, &#34;&#34;); n += length($0) / 2}
+</span></span></span><span class=line><span class=cl><span class=s1>       END {print name, n}&#39;</span></span></span></code></pre></div><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">text</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-5 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl>seed: 64
+</span></span><span class=line><span class=cl>dk: 2400
+</span></span><span class=line><span class=cl>ek: 1184</span></span></code></pre></div><p>앞에서 설명한 크기와 같다. seed는 $d$와 $z$를 합친 64바이트이고, dk는 2,400바이트의 개인키, ek는 1,184바이트의 공개키이다. dk 앞부분의 $\hat{\mathbf{s}}$와 ek 앞부분의 $\hat{\mathbf{t}}$는 NTT로 변환된 값이다. 특히 $\hat{\mathbf{s}}$를 출력해 보면 $-2$부터 $+2$의 작은 수가 아니라 0부터 3328 사이의 큰 수로 보인다.</p><h3 id=bob의-캡슐화-encapsulation class=headerLink><a href=#bob%ec%9d%98-%ec%ba%a1%ec%8a%90%ed%99%94-encapsulation class=header-mark></a>Bob의 캡슐화 (Encapsulation)</h3><p>Bob은 Alice의 공개키만 받아 <code>-encap</code>으로 캡슐화한다. 생성한 두 파일 중 <code>capsule.bin</code>을 Alice에게 보내고, <code>bob.secret</code>은 Bob이 가진다.</p><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">sh</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-6 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl><span class=s2>&#34;</span><span class=nv>$OPENSSL</span><span class=s2>&#34;</span> pkeyutl -encap -pubin -inkey alice.pub <span class=se>\
+</span></span></span><span class=line><span class=cl>  -out capsule.bin -secret bob.secret</span></span></code></pre></div><h3 id=alice의-역캡슐화-decapsulation class=headerLink><a href=#alice%ec%9d%98-%ec%97%ad%ec%ba%a1%ec%8a%90%ed%99%94-decapsulation class=header-mark></a>Alice의 역캡슐화 (Decapsulation)</h3><p>Alice는 캡슐과 자신의 개인키로 <code>-decap</code>을 실행한다. 비교하기 편하도록 이 실습에서는 두 역할을 같은 디렉토리에서 실행하였다.</p><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">sh</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-7 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl><span class=s2>&#34;</span><span class=nv>$OPENSSL</span><span class=s2>&#34;</span> pkeyutl -decap -inkey alice.key <span class=se>\
+</span></span></span><span class=line><span class=cl>  -in capsule.bin -secret alice.secret
+</span></span><span class=line><span class=cl>cmp alice.secret bob.secret <span class=o>&amp;&amp;</span> <span class=nb>printf</span> <span class=s1>&#39;same shared secret\n&#39;</span>
+</span></span><span class=line><span class=cl>wc -c capsule.bin alice.secret bob.secret</span></span></code></pre></div><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">text</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-8 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl>same shared secret
+</span></span><span class=line><span class=cl>    1088 capsule.bin
+</span></span><span class=line><span class=cl>      32 alice.secret
+</span></span><span class=line><span class=cl>      32 bob.secret
+</span></span><span class=line><span class=cl>    1152 total</span></span></code></pre></div><p>캡슐은 1,088바이트, 공유 비밀은 32바이트로 앞의 표와 같다. <code>cmp</code>는 공유 비밀의 값을 출력하지 않고 두 파일의 내용이 같은지만 확인한다. 크기가 둘 다 32바이트인 것만으로는 내용이 같다고 할 수 없으며, <code>same shared secret</code>이 출력된 것은 <code>cmp</code>가 모든 바이트를 비교하여 일치했기 때문이다. <code>alice.pub</code>는 PEM 형식이라 헤더와 인코딩이 더해지므로 크기 비교에서 제외하였다.</p><p>Bob이 같은 공개키로 캡슐화를 한 번 더 실행하면 어떻게 될까?</p><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">sh</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-9 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl><span class=s2>&#34;</span><span class=nv>$OPENSSL</span><span class=s2>&#34;</span> pkeyutl -encap -pubin -inkey alice.pub <span class=se>\
+</span></span></span><span class=line><span class=cl>  -out capsule2.bin -secret bob2.secret
+</span></span><span class=line><span class=cl><span class=s2>&#34;</span><span class=nv>$OPENSSL</span><span class=s2>&#34;</span> pkeyutl -decap -inkey alice.key <span class=se>\
+</span></span></span><span class=line><span class=cl>  -in capsule2.bin -secret alice2.secret
+</span></span><span class=line><span class=cl>cmp alice2.secret bob2.secret <span class=o>&amp;&amp;</span> <span class=nb>printf</span> <span class=s1>&#39;second encapsulation: same shared secret\n&#39;</span>
+</span></span><span class=line><span class=cl><span class=k>if</span> ! cmp -s bob.secret bob2.secret<span class=p>;</span> <span class=k>then</span>
+</span></span><span class=line><span class=cl>  <span class=nb>printf</span> <span class=s1>&#39;different encapsulations: different shared secrets\n&#39;</span>
+</span></span><span class=line><span class=cl><span class=k>fi</span></span></span></code></pre></div><div class="code-block highlight is-open show-line-numbers tw:group tw:my-2"><div class="tw:flex
+tw:flex-row
+tw:flex-1
+tw:justify-between
+tw:w-full tw:bg-bgColor-secondary"><button class="code-block-button
+tw:mx-2
+tw:flex
+tw:flex-row
+tw:flex-1" aria-hidden=true>
+<span class="tw:group-[.is-open]:rotate-90 tw:transition-[transform] tw:duration-500 tw:ease-in-out tw:print:hidden! tw:w-min tw:h-min tw:my-1 tw:mx-1"><svg class="icon" viewBox="0 0 320 512"><path d="M285.476 272.971 91.132 467.314c-9.373 9.373-24.569 9.373-33.941.0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941.0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg></span>
+<span class="tw:select-none tw:my-1! tw:block">text</span></button><div class=tw:flex><button class="line-number-button
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.show-line-numbers]:text-fgColor-link
+tw:print:hidden!" title="Toggle line numbers"><svg class="icon" viewBox="0 0 512 512"><path d="M61.77 401l17.5-20.15a19.92 19.92.0 005.07-14.19v-3.31C84.34 356 80.5 352 73 352H16a8 8 0 00-8 8v16a8 8 0 008 8h22.83a157.41 157.41.0 00-11 12.31l-5.61 7c-4 5.07-5.25 10.13-2.8 14.88l1.05 1.93c3 5.76 6.29 7.88 12.25 7.88h4.73c10.33.0 15.94 2.44 15.94 9.09.0 4.72-4.2 8.22-14.36 8.22a41.54 41.54.0 01-15.47-3.12c-6.49-3.88-11.74-3.5-15.6 3.12l-5.59 9.31c-3.72 6.13-3.19 11.72 2.63 15.94 7.71 4.69 20.38 9.44 37 9.44 34.16.0 48.5-22.75 48.5-44.12-.03-14.38-9.12-29.76-28.73-34.88zM496 224H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zm0-160H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16V80a16 16 0 00-16-16zm0 320H176a16 16 0 00-16 16v32a16 16 0 0016 16h320a16 16 0 0016-16v-32a16 16 0 00-16-16zM16 160h64a8 8 0 008-8v-16a8 8 0 00-8-8H64V40a8 8 0 00-8-8H32a8 8 0 00-7.14 4.42l-8 16A8 8 0 0024 64h8v64H16a8 8 0 00-8 8v16a8 8 0 008 8zm-3.91 160H80a8 8 0 008-8v-16a8 8 0 00-8-8H41.32c3.29-10.29 48.34-18.68 48.34-56.44.0-29.06-25-39.56-44.47-39.56-21.36.0-33.8 10-40.46 18.75-4.37 5.59-3 10.84 2.8 15.37l8.58 6.88c5.61 4.56 11 2.47 16.12-2.44a13.44 13.44.0 019.46-3.84c3.33.0 9.28 1.56 9.28 8.75C51 248.19.0 257.31.0 304.59v4C0 316 5.08 320 12.09 320z"/></svg></button>
+<button class="wrap-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:group-[.is-wrap]:text-fgColor-link
+tw:print:hidden!" title="Toggle code wrap"><svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg></button>
+<button class="copy-code-button
+tw:select-none
+tw:mx-2
+tw:hidden
+tw:group-[.is-open]:block
+tw:hover:text-fgColor-link
+tw:print:hidden!" title="Copy code">
+<span class="copy-icon tw:block"><svg class="icon" viewBox="0 0 448 512"><path d="M433.941 65.941l-51.882-51.882A48 48 0 00348.118.0H176c-26.51.0-48 21.49-48 48v48H48c-26.51.0-48 21.49-48 48v320c0 26.51 21.49 48 48 48h224c26.51.0 48-21.49 48-48v-48h80c26.51.0 48-21.49 48-48V99.882a48 48 0 00-14.059-33.941zM266 464H54a6 6 0 01-6-6V150a6 6 0 016-6h74v224c0 26.51 21.49 48 48 48h96v42a6 6 0 01-6 6zm128-96H182a6 6 0 01-6-6V54a6 6 0 016-6h106v88c0 13.255 10.745 24 24 24h88v202a6 6 0 01-6 6zm6-256h-64V48h9.632c1.591.0 3.117.632 4.243 1.757l48.368 48.368a6 6 0 011.757 4.243V112z"/></svg></span>
+<span class="check-icon tw:hidden"><svg class="icon" viewBox="0 0 512 512"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206.0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204.0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204.0l36.203 36.204c9.997 9.997 9.997 26.206.0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"/></svg></span>
+</button>
+<button class="tw:select-none
+tw:mx-2
+tw:block
+tw:group-[.is-open]:hidden
+tw:print:hidden!" disabled aria-hidden=true><svg class="icon" viewBox="0 0 512 512"><path d="M328 256c0 39.8-32.2 72-72 72s-72-32.2-72-72 32.2-72 72-72 72 32.2 72 72zm104-72c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72zm-352 0c-39.8.0-72 32.2-72 72s32.2 72 72 72 72-32.2 72-72-32.2-72-72-72z"/></svg></button></div></div><pre style=counter-reset:codeblock class="tw:block tw:m-0 tw:p-0"><code id=codeblock-id-10 class="chroma
+tw:block!
+tw:p-0
+tw:m-0
+tw:transition-[max-height]
+tw:duration-500
+tw:ease-in-out
+tw:group-[.is-closed]:max-h-0!
+tw:group-[.is-wrap]:text-wrap
+tw:overflow-y-hidden
+tw:overflow-x-auto
+tw:scrollbar-thin"><span class=line><span class=cl>second encapsulation: same shared secret
+</span></span><span class=line><span class=cl>different encapsulations: different shared secrets</span></span></code></pre></div><p>두 번째에도 Alice와 Bob의 공유 비밀은 같았지만, 첫 번째와는 다른 값이었다. Bob이 캡슐화할 때마다 새로운 난수 $m$을 만들기 때문이다.</p><p>실제 통신에서는 공유 비밀을 상대방에게 보내거나 로그로 출력하지 않는다. 실험을 마치면 생성한 개인키와 공유 비밀 파일을 삭제한다. OpenSSL 명령의 각 옵션은 <a href=https://docs.openssl.org/3.5/man1/openssl-pkeyutl/ target=_blank rel="noopener noreferrer">pkeyutl 문서</a>에서 확인할 수 있다.</p><h2 id=정리 class=headerLink><a href=#%ec%a0%95%eb%a6%ac class=header-mark></a>정리</h2><p>16편의 원리에 실제 ML-KEM이 더한 것을 정리하면 다음과 같다.</p><div class=table-wrapper><table><thead><tr><th>더한 것</th><th>하는 일</th></tr></thead><tbody><tr><td>나머지 연산 (mod 3329)</td><td>계산값을 12비트로 고정하고, 오차가 섞인 나머지 연산 식을 만든다. 이 글의 예에서는 비밀이 작다는 조건으로 정답을 고른다</td></tr><tr><td>다항식 (Module-Lattice)</td><td>256×256 블록을 다항식 하나로 표현하여, 768차원 행렬을 숫자 2,304개로 줄인다</td></tr><tr><td>NTT</td><td>다항식 곱셈을 빠르게 한다</td></tr><tr><td>시드 ($\rho$, $\sigma$, $r$)</td><td>행렬과 작은 비밀, 오차를 32바이트 시드에서 만든다</td></tr><tr><td>압축</td><td>캡슐의 계수를 10비트, 4비트로 줄인다</td></tr><tr><td>KEM 구성</td><td>256비트 $m$에서 공유 비밀 $K$를 만들고, 역캡슐화에서 다시 암호화하여 받은 캡슐과 비교한다</td></tr></tbody></table></div><p>용어를 한 문장씩 정리하면 다음과 같다.</p><div class=table-wrapper><table><thead><tr><th>용어</th><th>한 문장 설명</th></tr></thead><tbody><tr><td>LWE</td><td>공개된 $\mathbf{A}$와 $\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e} \bmod q$만 보고 비밀 $\mathbf{s}$를 찾는 문제. ML-KEM에서는 $\mathbf{s}$도 작은 수에서 고른다</td></tr><tr><td>Module-Lattice</td><td>행렬의 칸에 정수 대신 다항식을 넣어 만든 격자</td></tr><tr><td>Module-LWE</td><td>Module-Lattice 위의 LWE. ML-KEM 안전성의 기반이며, ML-DSA는 관련된 다른 문제도 함께 이용한다</td></tr><tr><td>KEM</td><td>공개키로 캡슐을 만들어 보내고, 양쪽이 같은 공유 비밀을 계산하는 방식</td></tr></tbody></table></div><p>OpenSSL을 이용하면 키 생성, 캡슐화, 역캡슐화의 세 명령으로 같은 공유 비밀을 얻을 수 있다. 다음 글에서는 ML-KEM과 X25519를 조합하여 실제 TLS 1.3 연결을 만들어 보기로 한다.</p></div><div class=post-footer id=post-footer><div class=post-info><div class=post-info-line><div class=post-info-mod><span>Updated on 2026-12-07</span></div><div class=post-info-license></div></div><div class="post-info-line tw:print:hidden!"><div class=post-info-md></div><div class=post-info-share></div></div></div><div class=post-info-more><div class=post-tags><svg class="icon" viewBox="0 0 640 512"><path d="M497.941 225.941 286.059 14.059A48 48 0 00252.118.0H48C21.49.0.0 21.49.0 48v204.118a48 48 0 0014.059 33.941l211.882 211.882c18.744 18.745 49.136 18.746 67.882.0l204.118-204.118c18.745-18.745 18.745-49.137.0-67.882zM112 160c-26.51.0-48-21.49-48-48s21.49-48 48-48 48 21.49 48 48-21.49 48-48 48zm513.941 133.823L421.823 497.941c-18.745 18.745-49.137 18.745-67.882.0l-.36-.36L527.64 323.522c16.999-16.999 26.36-39.6 26.36-63.64s-9.362-46.641-26.36-63.64L331.397.0h48.721a48 48 0 0133.941 14.059l211.882 211.882c18.745 18.745 18.745 49.137.0 67.882z"/></svg>&nbsp;<a href=/tags/cryptography/>Cryptography</a>,&nbsp;<a href=/tags/pqc/>PQC</a>,&nbsp;<a href=/tags/ml-kem/>ML-KEM</a>,&nbsp;<a href=/tags/module-lwe/>Module-LWE</a>,&nbsp;<a href=/tags/openssl/>OpenSSL</a></div><div class=tw:print:hidden!><span><button class="tw:text-fgColor-link-muted tw:hover:text-fgColor-link-muted-hover" onclick=window.history.back()>Back</button></span>&nbsp;|&nbsp;<span><a href=/>Home</a></span></div></div><div class="post-nav tw:print:hidden"><a href=/posts/tls-cryptography-16-lattice/ class=prev rel=prev title="TLS/암호 알고리즘 쉽게 이해하기(16) - 격자(Lattice)와 ML-KEM, ML-DSA의 기본 원리"><svg class="icon" viewBox="0 0 256 512"><path d="M31.7 239l136-136c9.4-9.4 24.6-9.4 33.9.0l22.6 22.6c9.4 9.4 9.4 24.6.0 33.9L127.9 256l96.4 96.4c9.4 9.4 9.4 24.6.0 33.9L201.7 409c-9.4 9.4-24.6 9.4-33.9.0l-136-136c-9.5-9.4-9.5-24.6-.1-34z"/></svg>TLS/암호 알고리즘 쉽게 이해하기(16) - 격자(Lattice)와 ML-KEM, ML-DSA의 기본 원리</a></div></div><div id=comments class="tw:print:hidden! tw:pt-32 tw:pb-8"><div id=giscus></div><noscript>Please enable JavaScript to view the comments powered by <a href=https://giscus.app/>giscus</a>.</noscript></div></article></main><footer class=footer><div class=footer-container><div class=footer-line><svg class="icon" viewBox="0 0 512 512"><path d="M256 8C119.033 8 8 119.033 8 256s111.033 248 248 248 248-111.033 248-248S392.967 8 256 8zm0 448c-110.532.0-2e2-89.451-2e2-2e2.0-110.531 89.451-2e2 2e2-2e2 110.532.0 2e2 89.451 2e2 2e2.0 110.532-89.451 2e2-2e2 2e2zm107.351-101.064c-9.614 9.712-45.53 41.396-104.065 41.396-82.43.0-140.484-61.425-140.484-141.567.0-79.152 60.275-139.401 139.762-139.401 55.531.0 88.738 26.62 97.593 34.779a11.965 11.965.0 011.936 15.322l-18.155 28.113c-3.841 5.95-11.966 7.282-17.499 2.921-8.595-6.776-31.814-22.538-61.708-22.538-48.303.0-77.916 35.33-77.916 80.082.0 41.589 26.888 83.692 78.277 83.692 32.657.0 56.843-19.039 65.726-27.225 5.27-4.857 13.596-4.039 17.82 1.738l19.865 27.17a11.947 11.947.0 01-1.152 15.518z"/></svg>2026<span class=author>&nbsp;<a href=https://www.humminglab.io target=_blank rel="noopener noreferrer">HummingLab</a></span>&nbsp;|&nbsp;<span class=license><a rel="license external nofollow noopener noreffer" href=https://creativecommons.org/licenses/by-nc/4.0/ target=_blank>CC BY-NC 4.0</a></span></div><div class=footer-line></div><div class=footer-line></div></div></footer><div class="tw:print:hidden! tw:flex tw:flex-col tw:fixed tw:right-4 tw:bottom-4 tw:gap-2"><a href=#back-to-top id=back-to-top-button class="tw:transition-opacity tw:opacity-0 tw:block tw:bg-bgColor-secondary tw:rounded-full" style=padding:.6rem;line-height:1.3rem;font-size:1rem title="Back to Top"><svg class="icon" viewBox="0 0 448 512"><path d="M34.9 289.5l-22.2-22.2c-9.4-9.4-9.4-24.6.0-33.9L207 39c9.4-9.4 24.6-9.4 33.9.0l194.3 194.3c9.4 9.4 9.4 24.6.0 33.9L413 289.4c-9.5 9.5-25 9.3-34.3-.4L264 168.6V456c0 13.3-10.7 24-24 24h-32c-13.3.0-24-10.7-24-24V168.6L69.2 289.1c-9.3 9.8-24.8 10-34.3.4z"/></svg>
+</a><button id=toc-drawer-button class="tw:block tw:bg-bgColor-secondary tw:rounded-full tw:md:hidden" style=padding:.6rem;line-height:1.3rem;font-size:1rem>
+<svg class="icon" viewBox="0 0 448 512"><path d="M16 132h416c8.837.0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163.0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837.0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837.0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z"/></svg>
+</button><a href=#comments id=view-comments class="tw:block tw:bg-bgColor-secondary tw:rounded-full" style=padding:.6rem;line-height:1.3rem;font-size:1rem title="View Comments">
+<svg class="icon" viewBox="0 0 512 512"><path d="M256 32C114.6 32 0 125.1.0 240c0 49.6 21.4 95 57 130.7C44.5 421.1 2.7 466 2.2 466.5c-2.2 2.3-2.8 5.7-1.5 8.7S4.8 480 8 480c66.3.0 116-31.8 140.6-51.4 32.7 12.3 69 19.4 107.4 19.4 141.4.0 256-93.1 256-208S397.4 32 256 32z"/></svg></a></div><script type=module>
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: (window.theme === 'dark' ? 'dark' : 'default') });
+</script><link rel=stylesheet href=/lib/katex/katex.min.css><link rel=preload as=style onload='this.onload=null,this.rel="stylesheet"' href=/lib/katex/copy-tex.min.css><noscript><link rel=stylesheet href=/lib/katex/copy-tex.min.css></noscript><script>window.config={comment:{giscus:{darkTheme:"dark",dataCategory:"Announcements",dataCategoryId:"DIC_kwDOGdk00s4CAGXN",dataEmitMetadata:"0",dataInputPosition:"bottom",dataLang:"en",dataLoading:"lazy",dataMapping:"pathname",dataReactionsEnabled:"1",dataRepo:"humminglab/blog.humminglab.io",dataRepoId:"R_kgDOGdk00g",dataStrict:"0",lightTheme:"light"}},math:{delimiters:[{display:!0,left:"$$",right:"$$"},{display:!0,left:"\\[",right:"\\]"},{display:!1,left:"$",right:"$"},{display:!1,left:"\\(",right:"\\)"}],strict:!1}}</script><script src=/lib/katex/katex.min.js defer></script><script src=/lib/katex/auto-render.min.js defer></script><script src=/lib/katex/copy-tex.min.js defer></script><script src=/lib/katex/mhchem.min.js defer></script><script src=/js/katex.min.js defer></script><script src=/js/theme.min.js defer></script><script src=/js/giscus.min.js defer></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date),gtag("config","UA-83257319-3",{anonymize_ip:!0})</script><script src="https://www.googletagmanager.com/gtag/js?id=UA-83257319-3" async></script><script type=speculationrules>
+  {
+    "prerender": [
+      {
+        "where": { "href_matches": "/*" },
+        "eagerness": "moderate"
+      }
+    ]
+  }
+</script></body></html>
