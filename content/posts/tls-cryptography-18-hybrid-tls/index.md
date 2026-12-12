@@ -62,7 +62,7 @@ OPENSSL=openssl
 "$OPENSSL" version
 
 # 시험용 디렉토리를 만들고 이동한다.
-# umask 077: 새로 만드는 파일은 자신만 읽을 수 있다.
+# umask 077: 새로 만드는 파일과 디렉토리는 자신만 접근할 수 있다.
 umask 077
 PQC_TLS_LAB="$(mktemp -d)"
 cd "$PQC_TLS_LAB"
