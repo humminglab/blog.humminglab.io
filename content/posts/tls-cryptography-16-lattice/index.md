@@ -432,7 +432,7 @@ ML-KEM과 ML-DSA를 비교하면 다음과 같다.
 | 비밀이 지워지는 계산 | $v-\mathbf{s}\cdot\mathbf{u}$에서 $\mathbf{p}\cdot\mathbf{r}$이 지워진다 | $\mathbf{A}\mathbf{z}-c\mathbf{t}$에서 $c\mathbf{A}\mathbf{s}_1$이 지워진다 |
 | 남는 오차를 다루는 방법 | 0과 20 중 가까운 쪽으로 읽는다 | 10 단위 대략값으로 비교한다 |
 
-ML-DSA의 실제 동작은 19편에서 OpenSSL로 확인한다.
+ML-DSA의 실제 동작은 [19편]({{< ref "posts/tls-cryptography-19-ml-dsa" >}})에서 OpenSSL로 확인한다.
 
 ## 2차원 예와 실제 알고리즘의 차이
 

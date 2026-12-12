@@ -388,7 +388,7 @@ NIST는 양자내성암호의 보안 수준을 보안 범주(security category) 
 | 4 | 384비트 해시(SHA-384 등)의 충돌 찾기 | $2^{210}$ | | |
 | 5 | AES-256의 키 찾기 | $2^{272}$ | ML-KEM-1024 | ML-DSA-87 |
 
-계산량은 NIST가 추정한 고전 컴퓨터의 논리 게이트 수이며, 해시 충돌은 SHA3를 기준으로 추정한 값이다. ML-DSA는 19편에서 다룬다. NIST는 표준화 후보를 평가할 때 범주 1~3이면 가까운 미래까지 충분한 보안을 제공할 것으로 보았고, 예상하지 못한 공격 기법이나 계산 기술의 발전에 대비하여 범주 3보다 높은 파라미터도 마련하도록 권고하였다. ([NIST 보안 범주 기준](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization/evaluation-criteria/security-%28evaluation-criteria%29))
+계산량은 NIST가 추정한 고전 컴퓨터의 논리 게이트 수이며, 해시 충돌은 SHA3를 기준으로 추정한 값이다. ML-DSA는 [19편]({{< ref "posts/tls-cryptography-19-ml-dsa" >}})에서 다룬다. NIST는 표준화 후보를 평가할 때 범주 1~3이면 가까운 미래까지 충분한 보안을 제공할 것으로 보았고, 예상하지 못한 공격 기법이나 계산 기술의 발전에 대비하여 범주 3보다 높은 파라미터도 마련하도록 권고하였다. ([NIST 보안 범주 기준](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization/evaluation-criteria/security-%28evaluation-criteria%29))
 
 기존 알고리즘의 보안 강도는 NIST SP 800-57에서 비트 수로 나타낸다. 보안 범주를 비트 수로 정확하게 바꿀 수는 없지만, 각 범주의 기준 공격을 기존 보안 강도로 나누면 범주 1과 2는 128비트, 범주 3과 4는 192비트, 범주 5는 256비트 수준과 비교할 수 있다.
 
